@@ -116,6 +116,7 @@
     }
     .ammo-number { font-size: 30px; font-weight: 700; letter-spacing: .08em; }
     .ammo-number span { color: var(--cyan); }
+    #weapon-name { margin-top: 2px; color: #eefaff; font-size: 12px; font-weight: 700; letter-spacing: .12em; }
     .ammo-caption { color: var(--muted); font-size: 9px; letter-spacing: .2em; }
 
     #crosshair {
@@ -283,7 +284,7 @@
       <div class="brand">N//B <small>BREACH PROTOCOL</small></div>
       <div class="stats">
         <div><span class="stat-label">分數 / SCORE</span><strong id="score" class="stat-value">00000</strong></div>
-        <div><span class="stat-label">剩餘時間 / TIME</span><strong id="timer" class="stat-value">60</strong></div>
+        <div><span class="stat-label">存活時間 / SURVIVED</span><strong id="timer" class="stat-value">00:00</strong></div>
         <div><span class="stat-label">波次 / WAVE</span><strong id="wave" class="stat-value">01</strong></div>
       </div>
     </div>
@@ -294,28 +295,33 @@
       <div class="health-heading"><span>生命值 / HP</span><strong id="health-value">100 / 100</strong></div>
       <div class="health-track"><div id="health-fill"></div></div>
     </div>
-    <div class="hint"><b>W A S D</b> 移動　·　<b>滑鼠</b> 瞄準　·　<b>左鍵</b> 射擊　·　<b>Shift</b> 衝刺　·　<b>Esc</b> 暫停</div>
-    <div class="ammo-wrap"><div class="ammo-number"><span>∞</span></div><div class="ammo-caption">能量彈藥 / ENERGY</div></div>
+    <div class="hint"><b>W A S D</b> 移動　·　<b>滑鼠</b> 瞄準　·　<b>左鍵</b> 射擊　·　<b>1–4</b> 換槍　·　<b>K</b> 起飛 / 降落　·　<b>Shift</b> 衝刺　·　<b>Esc</b> 暫停</div>
+    <div class="ammo-wrap"><div class="ammo-number"><span>∞</span></div><div id="weapon-name">脈衝步槍</div><div class="ammo-caption">1 步槍　·　2 衝鋒槍　·　3 霰彈槍　·　4 機槍</div></div>
   </div>
   <div id="damage"></div>
   <div id="overlay">
     <div class="card">
       <div class="eyebrow">NEON DISTRICT // 2089</div>
       <h1>NEON<span>//</span><br>BREACH</h1>
-      <div id="overlay-subtitle" class="subtitle">突破封鎖，撐過最後 60 秒。</div>
+      <div id="overlay-subtitle" class="subtitle">突破封鎖，迎戰無盡敵潮。</div>
       <div class="instructions">
         <div class="instruction"><b>W A S D</b>在競技場中移動</div>
         <div class="instruction"><b>滑鼠移動</b>轉向與瞄準</div>
         <div class="instruction"><b>左鍵點擊</b>發射能量彈</div>
         <div class="instruction"><b>Shift</b>快速衝刺閃避</div>
+        <div class="instruction"><b>1 / 2 / 3 / 4</b>切換步槍、衝鋒槍、霰彈槍、機槍</div>
+        <div class="instruction"><b>4 + 按住左鍵</b>機槍持續連射</div>
+        <div class="instruction"><b>K</b>切換起飛與降落</div>
       </div>
       <button id="start-button">啟動任務</button>
-      <div class="footer-note">靠近發光道具拾取：青色無敵 · 綠色修復 · 金色連射 · 紅色火箭筒 · 藍色載具（10秒）</div>
+      <div class="footer-note">靠近發光道具拾取：青色無敵 · 綠色修復 · 金色連射 · 紅色火箭筒 · 藍色汽車 / 紫色飛機（60秒，可射擊）</div>
       <div class="footer-note">受傷後 3 秒未再受傷，生命值每秒自動回復 4 點</div>
     </div>
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
   <script>
     (() => {
       const mount = document.getElementById("game");
@@ -328,6 +334,7 @@
       const healthEl = document.getElementById("health-value");
       const healthFill = document.getElementById("health-fill");
       const crosshair = document.getElementById("crosshair");
+      const weaponNameEl = document.getElementById("weapon-name");
       const powerStatus = document.getElementById("power-status");
       const toast = document.getElementById("toast");
       const damageFlash = document.getElementById("damage");
@@ -364,7 +371,7 @@
       );
       scene.add(sky);
 
-      const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.1, 120);
+      const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.1, 230);
       camera.position.set(0, 1.7, 7);
       scene.add(camera);
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -393,6 +400,17 @@
       weaponRig.position.set(.4, -.37, -.85);
       weaponRig.scale.setScalar(1.55);
       camera.add(weaponRig);
+      const rifleModel = new THREE.Group();
+      weaponRig.add(rifleModel);
+      const smgModel = new THREE.Group();
+      smgModel.visible = false;
+      weaponRig.add(smgModel);
+      const shotgunModel = new THREE.Group();
+      shotgunModel.visible = false;
+      weaponRig.add(shotgunModel);
+      const machineGunModel = new THREE.Group();
+      machineGunModel.visible = false;
+      weaponRig.add(machineGunModel);
 
       const gunBodyMat = new THREE.MeshStandardMaterial({ color: 0x34445b, roughness: .3, metalness: .72 });
       const gunEdgeMat = new THREE.MeshStandardMaterial({ color: 0x8496aa, roughness: .25, metalness: .8 });
@@ -421,55 +439,124 @@
 
       const stock = new THREE.Mesh(new THREE.BoxGeometry(.2, .16, .32), gunBodyMat);
       stock.position.set(0, .01, .22);
-      weaponRig.add(stock);
+      rifleModel.add(stock);
       const stockPad = new THREE.Mesh(new THREE.BoxGeometry(.21, .18, .045), gunEdgeMat);
       stockPad.position.set(0, .01, .39);
-      weaponRig.add(stockPad);
+      rifleModel.add(stockPad);
 
       const receiver = new THREE.Mesh(new THREE.BoxGeometry(.22, .18, .43), gunBodyMat);
       receiver.position.set(0, 0, -.14);
-      weaponRig.add(receiver);
+      rifleModel.add(receiver);
       const handguard = new THREE.Mesh(new THREE.BoxGeometry(.23, .14, .36), gunEdgeMat);
       handguard.position.set(0, .015, -.53);
-      weaponRig.add(handguard);
+      rifleModel.add(handguard);
       const barrel = new THREE.Mesh(new THREE.CylinderGeometry(.055, .055, .57, 14), gunBodyMat);
       barrel.rotation.x = Math.PI / 2;
       barrel.position.set(0, .035, -.59);
-      weaponRig.add(barrel);
+      rifleModel.add(barrel);
       const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .075, 12), gunGlowMat);
       muzzle.rotation.x = Math.PI / 2;
       muzzle.position.set(0, .035, -.88);
-      weaponRig.add(muzzle);
+      rifleModel.add(muzzle);
       const slide = new THREE.Mesh(new THREE.BoxGeometry(.2, .07, .35), gunEdgeMat);
       slide.position.set(0, .12, -.18);
-      weaponRig.add(slide);
+      rifleModel.add(slide);
       const rail = new THREE.Mesh(new THREE.BoxGeometry(.07, .035, .56), gunBodyMat);
       rail.position.set(0, .115, -.42);
-      weaponRig.add(rail);
+      rifleModel.add(rail);
       const frontSight = new THREE.Mesh(new THREE.BoxGeometry(.08, .11, .055), gunAccentMat);
       frontSight.position.set(0, .19, -.72);
-      weaponRig.add(frontSight);
+      rifleModel.add(frontSight);
       const scope = new THREE.Mesh(new THREE.CylinderGeometry(.065, .065, .22, 12), gunBodyMat);
       scope.position.set(0, .22, -.2);
       scope.rotation.x = Math.PI / 2;
-      weaponRig.add(scope);
+      rifleModel.add(scope);
       const scopeLens = new THREE.Mesh(new THREE.CylinderGeometry(.075, .075, .025, 12), gunGlowMat);
       scopeLens.position.set(0, .22, -.325);
       scopeLens.rotation.x = Math.PI / 2;
-      weaponRig.add(scopeLens);
+      rifleModel.add(scopeLens);
       const magazine = new THREE.Mesh(new THREE.BoxGeometry(.15, .28, .2), gunBodyMat);
       magazine.position.set(0, -.2, -.12);
       magazine.rotation.x = -.1;
-      weaponRig.add(magazine);
+      rifleModel.add(magazine);
       const magazineTip = new THREE.Mesh(new THREE.BoxGeometry(.16, .035, .21), gunAccentMat);
       magazineTip.position.set(0, -.34, -.12);
-      weaponRig.add(magazineTip);
+      rifleModel.add(magazineTip);
       const foregrip = new THREE.Mesh(new THREE.BoxGeometry(.12, .2, .12), gunBodyMat);
       foregrip.position.set(0, -.15, -.5);
-      weaponRig.add(foregrip);
+      rifleModel.add(foregrip);
       const sideLight = new THREE.Mesh(new THREE.BoxGeometry(.035, .055, .23), gunGlowMat);
       sideLight.position.set(.125, .02, -.48);
-      weaponRig.add(sideLight);
+      rifleModel.add(sideLight);
+
+      const smgBody = new THREE.Mesh(new THREE.BoxGeometry(.24, .19, .4), gunBodyMat);
+      smgBody.position.set(0, .01, -.15);
+      smgModel.add(smgBody);
+      const smgStock = new THREE.Mesh(new THREE.BoxGeometry(.18, .12, .24), gunEdgeMat);
+      smgStock.position.set(0, .01, .17);
+      smgModel.add(smgStock);
+      const smgBarrel = new THREE.Mesh(new THREE.CylinderGeometry(.043, .043, .42, 12), gunEdgeMat);
+      smgBarrel.rotation.x = Math.PI / 2;
+      smgBarrel.position.set(0, .035, -.52);
+      smgModel.add(smgBarrel);
+      const smgMuzzle = new THREE.Mesh(new THREE.CylinderGeometry(.065, .065, .1, 12), gunGlowMat);
+      smgMuzzle.rotation.x = Math.PI / 2;
+      smgMuzzle.position.set(0, .035, -.76);
+      smgModel.add(smgMuzzle);
+      const smgMagazine = new THREE.Mesh(new THREE.BoxGeometry(.14, .3, .15), gunBodyMat);
+      smgMagazine.position.set(0, -.2, -.17);
+      smgMagazine.rotation.x = -.12;
+      smgModel.add(smgMagazine);
+      const smgGrip = new THREE.Mesh(new THREE.BoxGeometry(.11, .18, .12), gunAccentMat);
+      smgGrip.position.set(.02, -.16, -.01);
+      smgModel.add(smgGrip);
+      const smgSight = new THREE.Mesh(new THREE.BoxGeometry(.1, .08, .12), gunGlowMat);
+      smgSight.position.set(0, .14, -.18);
+      smgModel.add(smgSight);
+
+      const shotgunBody = new THREE.Mesh(new THREE.BoxGeometry(.3, .23, .42), gunBodyMat);
+      shotgunBody.position.set(0, .01, -.14);
+      shotgunModel.add(shotgunBody);
+      const shotgunStock = new THREE.Mesh(new THREE.BoxGeometry(.22, .2, .34), sleeveMat);
+      shotgunStock.position.set(0, -.01, .23);
+      shotgunModel.add(shotgunStock);
+      const shotgunBarrel = new THREE.Mesh(new THREE.CylinderGeometry(.075, .075, .72, 14), gunEdgeMat);
+      shotgunBarrel.rotation.x = Math.PI / 2;
+      shotgunBarrel.position.set(0, .045, -.67);
+      shotgunModel.add(shotgunBarrel);
+      const shotgunMuzzle = new THREE.Mesh(new THREE.CylinderGeometry(.095, .095, .1, 14), gunAccentMat);
+      shotgunMuzzle.rotation.x = Math.PI / 2;
+      shotgunMuzzle.position.set(0, .045, -1.06);
+      shotgunModel.add(shotgunMuzzle);
+      const shotgunPump = new THREE.Mesh(new THREE.BoxGeometry(.26, .13, .27), gunAccentMat);
+      shotgunPump.position.set(0, -.1, -.53);
+      shotgunModel.add(shotgunPump);
+      const shotgunTube = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .64, 10), gunBodyMat);
+      shotgunTube.rotation.x = Math.PI / 2;
+      shotgunTube.position.set(.1, -.105, -.65);
+      shotgunModel.add(shotgunTube);
+
+      const machineGunBody = new THREE.Mesh(new THREE.BoxGeometry(.32, .24, .45), gunBodyMat);
+      machineGunBody.position.set(0, .01, -.14);
+      machineGunModel.add(machineGunBody);
+      const machineGunStock = new THREE.Mesh(new THREE.BoxGeometry(.23, .19, .32), gunEdgeMat);
+      machineGunStock.position.set(0, -.01, .24);
+      machineGunModel.add(machineGunStock);
+      const machineGunBarrel = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .76, 12), gunEdgeMat);
+      machineGunBarrel.rotation.x = Math.PI / 2;
+      machineGunBarrel.position.set(0, .04, -.69);
+      machineGunModel.add(machineGunBarrel);
+      const machineGunMuzzle = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .13, 12), gunAccentMat);
+      machineGunMuzzle.rotation.x = Math.PI / 2;
+      machineGunMuzzle.position.set(0, .04, -1.12);
+      machineGunModel.add(machineGunMuzzle);
+      const machineGunDrum = new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, .18, 12), gunBodyMat);
+      machineGunDrum.rotation.z = Math.PI / 2;
+      machineGunDrum.position.set(0, -.2, -.12);
+      machineGunModel.add(machineGunDrum);
+      const machineGunFeed = new THREE.Mesh(new THREE.BoxGeometry(.13, .14, .18), gunAccentMat);
+      machineGunFeed.position.set(0, -.14, -.19);
+      machineGunModel.add(machineGunFeed);
 
       const leftArm = new THREE.Mesh(new THREE.BoxGeometry(.22, .22, .47), sleeveMat);
       leftArm.position.set(-.19, -.3, -.25);
@@ -591,6 +678,58 @@
         vehicleRig.add(wheel);
       }
 
+      const aircraftRig = new THREE.Group();
+      aircraftRig.position.set(0, -.52, -1.02);
+      aircraftRig.visible = false;
+      camera.add(aircraftRig);
+      const aircraftBodyMat = new THREE.MeshStandardMaterial({ color: 0x56408d, roughness: .36, metalness: .62 });
+      const aircraftGlassMat = new THREE.MeshStandardMaterial({
+        color: 0x6cecff,
+        emissive: 0x0b829b,
+        emissiveIntensity: 1.2,
+        transparent: true,
+        opacity: .8,
+        metalness: .5,
+        roughness: .2
+      });
+      const aircraftLightMat = new THREE.MeshBasicMaterial({ color: 0xc98aff, toneMapped: false });
+      const aircraftFuselage = new THREE.Mesh(new THREE.BoxGeometry(.34, .3, 1.45), aircraftBodyMat);
+      aircraftFuselage.position.set(0, -.08, -.25);
+      aircraftRig.add(aircraftFuselage);
+      const aircraftNose = new THREE.Mesh(new THREE.ConeGeometry(.19, .48, 10), aircraftBodyMat);
+      aircraftNose.rotation.x = -Math.PI / 2;
+      aircraftNose.position.set(0, -.08, -1.18);
+      aircraftRig.add(aircraftNose);
+      const aircraftWings = new THREE.Mesh(new THREE.BoxGeometry(2.4, .09, .42), gunEdgeMat);
+      aircraftWings.position.set(0, -.11, -.28);
+      aircraftRig.add(aircraftWings);
+      const aircraftTail = new THREE.Mesh(new THREE.BoxGeometry(.82, .07, .22), gunEdgeMat);
+      aircraftTail.position.set(0, -.02, .48);
+      aircraftRig.add(aircraftTail);
+      const aircraftFin = new THREE.Mesh(new THREE.BoxGeometry(.09, .36, .34), aircraftBodyMat);
+      aircraftFin.position.set(0, .16, .47);
+      aircraftRig.add(aircraftFin);
+      const aircraftCockpit = new THREE.Mesh(new THREE.BoxGeometry(.29, .22, .45), aircraftGlassMat);
+      aircraftCockpit.position.set(0, .1, -.37);
+      aircraftRig.add(aircraftCockpit);
+      const planePropeller = new THREE.Group();
+      planePropeller.position.set(0, -.08, -1.38);
+      const propellerBlade = new THREE.Mesh(new THREE.BoxGeometry(.065, .52, .035), aircraftLightMat);
+      propellerBlade.position.y = .26;
+      planePropeller.add(propellerBlade);
+      const secondPropellerBlade = propellerBlade.clone();
+      secondPropellerBlade.rotation.z = Math.PI;
+      planePropeller.add(secondPropellerBlade);
+      aircraftRig.add(planePropeller);
+      for (const side of [-1, 1]) {
+        const engine = new THREE.Mesh(new THREE.BoxGeometry(.2, .17, .46), aircraftBodyMat);
+        engine.position.set(side * .72, -.2, -.24);
+        aircraftRig.add(engine);
+        const wingLight = new THREE.Mesh(new THREE.BoxGeometry(.12, .07, .12), aircraftLightMat);
+        wingLight.position.set(side * 1.12, -.04, -.28);
+        aircraftRig.add(wingLight);
+      }
+
       const floorMat = new THREE.MeshStandardMaterial({ color: 0x26352f, roughness: .96, metalness: .04 });
       const floor = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), floorMat);
       floor.rotation.x = -Math.PI / 2;
@@ -658,6 +797,42 @@
         terrain.add(glow);
       }
 
+      if (THREE.GLTFLoader) {
+        const cityLoader = new THREE.GLTFLoader();
+        const addCityRing = (models, radius, scale, phase) => {
+          models.forEach((name, index) => {
+            const angle = -Math.PI / 2 + phase + index * Math.PI * 2 / models.length;
+            const distance = radius + (index % 2) * 8;
+            cityLoader.load(
+              "./Models/GLB%20format/" + name + ".glb",
+              gltf => {
+                const building = gltf.scene;
+                building.scale.setScalar(scale * (index % 3 === 0 ? 1.08 : 1));
+                building.position.set(Math.cos(angle) * distance, 0, Math.sin(angle) * distance);
+                building.rotation.y = -angle;
+                scene.add(building);
+              },
+              undefined,
+              error => console.error("Failed to load city model: " + name, error)
+            );
+          });
+        };
+        addCityRing(
+          "building-a building-b building-c building-d building-e building-f building-g building-h building-i building-j building-k building-l building-m building-n".split(" "),
+          72, 9, 0
+        );
+        addCityRing(
+          "low-detail-building-a low-detail-building-b low-detail-building-c low-detail-building-d low-detail-building-e low-detail-building-f low-detail-building-g low-detail-building-h low-detail-building-i low-detail-building-j low-detail-building-k low-detail-building-l low-detail-building-m low-detail-building-n low-detail-building-wide-a low-detail-building-wide-b".split(" "),
+          94, 12, Math.PI / 16
+        );
+        addCityRing(
+          "building-skyscraper-a building-skyscraper-b building-skyscraper-c building-skyscraper-d building-skyscraper-e".split(" "),
+          122, 9, Math.PI / 5
+        );
+      } else {
+        console.error("GLTFLoader failed to load; city models are unavailable.");
+      }
+
       const cloudCanvas = document.createElement("canvas");
       cloudCanvas.width = 512;
       cloudCanvas.height = 192;
@@ -698,6 +873,8 @@
       const droneGlowMat = new THREE.MeshStandardMaterial({ color: 0xff5d9d, emissive: 0xff176f, emissiveIntensity: 2.3, metalness: .2 });
       const droneCoreMat = new THREE.MeshStandardMaterial({ color: 0xaafaff, emissive: 0x19dfff, emissiveIntensity: 3.2 });
       const drones = [];
+      let alienModel = null;
+      let alienAnimations = [];
       const projectiles = [];
       const sparks = [];
       const explosions = [];
@@ -705,6 +882,12 @@
       const keys = new Set();
       const raycaster = new THREE.Raycaster();
       const center = new THREE.Vector2(0, 0);
+      const weaponTypes = [
+        { name: "脈衝步槍", cooldown: 170, pellets: 1, spread: 0, recoil: .12, color: 0x83ffff, projectileSpeed: 65 },
+        { name: "衝鋒槍", cooldown: 90, pellets: 1, spread: .012, recoil: .07, color: 0x63ffb7, projectileSpeed: 72 },
+        { name: "霰彈槍", cooldown: 620, pellets: 7, spread: .055, recoil: .26, color: 0xffbd63, projectileSpeed: 48 },
+        { name: "電磁機槍", cooldown: 75, pellets: 1, spread: .02, recoil: .08, color: 0xff9a62, projectileSpeed: 76, automatic: true }
+      ];
       let yaw = 0;
       let pitch = 0;
       let running = false;
@@ -712,8 +895,9 @@
       let score = 0;
       let health = 100;
       let healthRegenDelay = 0;
-      let timeLeft = 60;
       let elapsed = 0;
+      let playerHeight = 1.7;
+      let flying = false;
       let lastShot = 0;
       let spawnClock = 0;
       let pickupSpawnClock = 3;
@@ -721,46 +905,105 @@
       let rapidFireTime = 0;
       let rocketLauncherTime = 0;
       let vehicleTime = 0;
+      let vehicleType = null;
       let damageClock = 0;
       let toastClock = 0;
       let hitCount = 0;
       let lastHit = -10;
       let weaponRecoil = 0;
       let weaponFlash = 0;
+      let selectedWeapon = 0;
+      let mouseDown = false;
       let lastFrame = performance.now();
+
+      function attachAlien(drone) {
+        if (!alienModel || !drone.alive) return;
+        const character = THREE.SkeletonUtils.clone(alienModel);
+        character.scale.setScalar(2.2);
+        if (drone.fallback) {
+          drone.group.remove(drone.fallback);
+          drone.fallback.traverse(object => {
+            if (object.geometry) object.geometry.dispose();
+          });
+          drone.fallback = null;
+        }
+        drone.group.add(character);
+        drone.character = character;
+        drone.mixer = new THREE.AnimationMixer(character);
+        const walkAnimation = alienAnimations.find(animation => animation.name === "walk");
+        if (walkAnimation) drone.mixer.clipAction(walkAnimation).play();
+      }
+
+      if (THREE.GLTFLoader && THREE.SkeletonUtils) {
+        const characterLoader = new THREE.GLTFLoader();
+        characterLoader.load(
+          "./kenney_mini-characters/Models/GLB%20format/character-alien.glb",
+          gltf => {
+            alienModel = gltf.scene;
+            alienAnimations = gltf.animations;
+            drones.forEach(attachAlien);
+          },
+          undefined,
+          error => console.error("Failed to load alien character model.", error)
+        );
+      } else {
+        console.error("GLTFLoader or SkeletonUtils failed to load; using the fallback drone model.");
+      }
+
+      function releaseDrone(drone) {
+        if (drone.released) return;
+        drone.released = true;
+        if (drone.mixer) {
+          drone.mixer.stopAllAction();
+          drone.mixer.uncacheRoot(drone.character);
+        }
+        if (drone.fallback) {
+          drone.fallback.traverse(object => {
+            if (object.geometry) object.geometry.dispose();
+          });
+        }
+        scene.remove(drone.group);
+      }
 
       function makeDrone(x, z, wave) {
         const group = new THREE.Group();
+        const fallback = new THREE.Group();
         const body = new THREE.Mesh(new THREE.IcosahedronGeometry(.62, 1), droneBodyMat);
         body.scale.set(1.18, .65, .88);
-        group.add(body);
+        fallback.add(body);
         const eye = new THREE.Mesh(new THREE.SphereGeometry(.22, 16, 12), droneGlowMat);
         eye.position.set(0, .04, -.48);
-        group.add(eye);
+        fallback.add(eye);
         const core = new THREE.Mesh(new THREE.SphereGeometry(.095, 12, 10), droneCoreMat);
         core.position.set(0, .04, -.65);
-        group.add(core);
+        fallback.add(core);
         for (const side of [-1, 1]) {
           const arm = new THREE.Mesh(new THREE.BoxGeometry(.78, .09, .16), droneBodyMat);
           arm.position.set(side * .75, .03, .04);
-          group.add(arm);
+          fallback.add(arm);
           const rotor = new THREE.Mesh(new THREE.TorusGeometry(.23, .035, 6, 14), droneGlowMat);
           rotor.position.set(side * 1.08, .08, .02);
           rotor.rotation.x = Math.PI / 2;
-          group.add(rotor);
+          fallback.add(rotor);
         }
-        group.position.set(x, 1.7 + Math.random() * 2.1, z);
+        group.add(fallback);
+        group.position.set(x, 0, z);
         scene.add(group);
         const drone = {
           group,
+          fallback,
+          character: null,
+          mixer: null,
           phase: Math.random() * Math.PI * 2,
           speed: 1.05 + Math.random() * .6 + wave * .08,
           strafe: Math.random() > .5 ? 1 : -1,
           shootClock: 1.4 + Math.random() * 2.3,
           alive: true,
+          released: false,
           wave
         };
         drones.push(drone);
+        attachAlien(drone);
         return drone;
       }
 
@@ -769,15 +1012,15 @@
         const radius = 18 + Math.random() * 10;
         const z = THREE.MathUtils.clamp(camera.position.z + Math.sin(angle) * radius, -165, 165);
         const x = THREE.MathUtils.clamp(camera.position.x + Math.cos(angle) * radius, -165, 165);
-        makeDrone(x, z, Math.floor((60 - timeLeft) / 15) + 1);
+        makeDrone(x, z, Math.min(15, Math.floor(elapsed / 15) + 1));
       }
 
       function spawnPickup() {
         const kinds = health < 100
-          ? ["shield", "repair", "rapid", "rocket", "vehicle"]
-          : ["shield", "rapid", "rocket", "vehicle"];
+          ? ["shield", "shield", "repair", "rapid", "rocket", "vehicle", "aircraft", "aircraft"]
+          : ["shield", "shield", "rapid", "rocket", "vehicle", "aircraft", "aircraft"];
         const type = kinds[Math.floor(Math.random() * kinds.length)];
-        const colors = { shield: 0x54f5ff, repair: 0x77ff9d, rapid: 0xffc45c, rocket: 0xff624f, vehicle: 0x5ca8ff };
+        const colors = { shield: 0x54f5ff, repair: 0x77ff9d, rapid: 0xffc45c, rocket: 0xff624f, vehicle: 0x5ca8ff, aircraft: 0xb578ff };
         const color = colors[type];
         const material = new THREE.MeshStandardMaterial({
           color,
@@ -824,6 +1067,19 @@
               token.add(wheel);
             }
           }
+        } else if (type === "aircraft") {
+          token = new THREE.Group();
+          const fuselage = new THREE.Mesh(new THREE.BoxGeometry(.14, .12, .68), material);
+          token.add(fuselage);
+          const wings = new THREE.Mesh(new THREE.BoxGeometry(.92, .06, .23), material);
+          wings.position.z = -.08;
+          token.add(wings);
+          const tail = new THREE.Mesh(new THREE.BoxGeometry(.4, .05, .13), material);
+          tail.position.z = .27;
+          token.add(tail);
+          const fin = new THREE.Mesh(new THREE.BoxGeometry(.07, .19, .15), material);
+          fin.position.set(0, .1, .25);
+          token.add(fin);
         } else {
           token = new THREE.Mesh(new THREE.OctahedronGeometry(.4, 0), material);
         }
@@ -905,14 +1161,25 @@
       function destroyDrone(drone) {
         if (!drone.alive) return 0;
         drone.alive = false;
-        burst(drone.group.position, 0x5dffff);
-        scene.remove(drone.group);
+        const burstPosition = drone.group.position.clone();
+        burstPosition.y += 1;
+        burst(burstPosition, 0x5dffff);
+        releaseDrone(drone);
         const combo = elapsed - lastHit < 2.2;
         hitCount = combo ? hitCount + 1 : 1;
         score += 100 + (combo ? Math.min(hitCount - 1, 8) * 25 : 0);
         lastHit = elapsed;
         updateHud();
         return hitCount;
+      }
+
+      function findDroneForObject(object) {
+        while (object) {
+          const drone = drones.find(item => item.group === object);
+          if (drone) return drone;
+          object = object.parent;
+        }
+        return null;
       }
 
       function explodeRocket(position) {
@@ -959,9 +1226,11 @@
 
       function updateHud() {
         scoreEl.textContent = String(score).padStart(5, "0");
-        timerEl.textContent = String(Math.max(0, Math.ceil(timeLeft))).padStart(2, "0");
-        waveEl.textContent = String(Math.floor((60 - timeLeft) / 15) + 1).padStart(2, "0");
+        const survivedSeconds = Math.floor(elapsed);
+        timerEl.textContent = String(Math.floor(survivedSeconds / 60)).padStart(2, "0") + ":" + String(survivedSeconds % 60).padStart(2, "0");
+        waveEl.textContent = String(Math.floor(elapsed / 15) + 1).padStart(2, "0");
         healthEl.textContent = Math.round(health) + " / 100";
+        weaponNameEl.textContent = rocketLauncherTime > 0 ? "火箭筒（限時）" : weaponTypes[selectedWeapon].name;
         healthFill.style.width = health + "%";
         if (health <= 35) {
           healthFill.style.background = "linear-gradient(90deg, #ff3d77, #ff9a7a)";
@@ -978,6 +1247,17 @@
         toastClock = .8;
       }
 
+      function selectWeapon(index, notify) {
+        if (index === selectedWeapon) return;
+        selectedWeapon = index;
+        rifleModel.visible = index === 0;
+        smgModel.visible = index === 1;
+        shotgunModel.visible = index === 2;
+        machineGunModel.visible = index === 3;
+        updateHud();
+        if (notify) showToast("切換至 " + weaponTypes[index].name);
+      }
+
       function takeDamage(amount) {
         if (invulnerableTime > 0) return;
         health = Math.max(0, health - amount);
@@ -985,47 +1265,67 @@
         damageFlash.style.opacity = ".9";
         setTimeout(() => { damageFlash.style.opacity = "0"; }, 110);
         updateHud();
-        if (health <= 0) endGame(false);
+        if (health <= 0) endGame();
       }
 
       function shoot() {
-        if (!running || !locked || vehicleTime > 0) return;
+        if (!running || !locked || (vehicleTime > 0 && vehicleType !== "aircraft")) return;
         const now = performance.now();
         const usingRocket = rocketLauncherTime > 0;
-        const cooldown = usingRocket ? 650 : rapidFireTime > 0 ? 85 : 170;
+        const weapon = weaponTypes[selectedWeapon];
+        const cooldown = usingRocket ? 650 : rapidFireTime > 0 ? Math.max(45, weapon.cooldown * .5) : weapon.cooldown;
         if (now - lastShot < cooldown) return;
         lastShot = now;
-        weaponRecoil = usingRocket ? .2 : .12;
+        weaponRecoil = usingRocket ? .2 : weapon.recoil;
         weaponFlash = .055;
         if (!usingRocket) {
           muzzleFlash.intensity = 4;
           muzzleFlashMesh.visible = true;
         }
-        raycaster.setFromCamera(center, camera);
-        const liveMeshes = [];
-        for (const drone of drones) if (drone.alive) drone.group.traverse(obj => { if (obj.isMesh) liveMeshes.push(obj); });
-        const hits = raycaster.intersectObjects(liveMeshes, false);
-        const origin = camera.position.clone();
-        const direction = raycaster.ray.direction.clone();
         if (usingRocket) {
+          raycaster.setFromCamera(center, camera);
+          const liveMeshes = [];
+          for (const drone of drones) if (drone.alive) drone.group.traverse(obj => { if (obj.isMesh) liveMeshes.push(obj); });
+          const hits = raycaster.intersectObjects(liveMeshes, false);
+          const direction = raycaster.ray.direction.clone();
           const launchPoint = rocketRig.localToWorld(new THREE.Vector3(0, .02, -.92));
           createRocket(launchPoint, direction, hits.length ? hits[0].distance : 34);
           return;
         }
-        let destination = origin.clone().add(direction.clone().multiplyScalar(45));
-        if (hits.length) {
-          destination = hits[0].point;
-          const targetDrone = drones.find(item =>
-            item.alive && (item.group === hits[0].object.parent || item.group.children.includes(hits[0].object))
-          );
-          if (targetDrone) {
-            const comboCount = destroyDrone(targetDrone);
-            showToast(comboCount > 1 ? "連鎖擊破  ×" + comboCount : "目標摧毀");
-            crosshair.classList.add("hit");
-            setTimeout(() => crosshair.classList.remove("hit"), 110);
+        let hitAny = false;
+        let comboCount = 0;
+        for (let pellet = 0; pellet < weapon.pellets; pellet++) {
+          const aim = weapon.spread
+            ? new THREE.Vector2((Math.random() - .5) * weapon.spread * 2, (Math.random() - .5) * weapon.spread * 2)
+            : center;
+          raycaster.setFromCamera(aim, camera);
+          const liveMeshes = [];
+          for (const drone of drones) if (drone.alive) drone.group.traverse(obj => { if (obj.isMesh) liveMeshes.push(obj); });
+          const hits = raycaster.intersectObjects(liveMeshes, false);
+          const origin = camera.position.clone();
+          const direction = raycaster.ray.direction.clone();
+          let destination = origin.clone().add(direction.clone().multiplyScalar(45));
+          if (hits.length) {
+            destination = hits[0].point;
+            const targetDrone = findDroneForObject(hits[0].object);
+            if (targetDrone) {
+              comboCount = destroyDrone(targetDrone);
+              hitAny = true;
+            }
           }
+          createProjectile(
+            origin.add(direction.clone().multiplyScalar(.45)),
+            destination,
+            weapon.color,
+            weapon.projectileSpeed,
+            false
+          );
         }
-        createProjectile(origin.add(direction.clone().multiplyScalar(.45)), destination, 0x83ffff, 65, false);
+        if (hitAny) {
+          showToast(comboCount > 1 ? "連鎖擊破  ×" + comboCount : "目標摧毀");
+          crosshair.classList.add("hit");
+          setTimeout(() => crosshair.classList.remove("hit"), 110);
+        }
       }
 
       function startGame() {
@@ -1040,7 +1340,6 @@
         score = 0;
         health = 100;
         healthRegenDelay = 0;
-        timeLeft = 60;
         elapsed = 0;
         spawnClock = .25;
         pickupSpawnClock = 3;
@@ -1048,9 +1347,14 @@
         rapidFireTime = 0;
         rocketLauncherTime = 0;
         vehicleTime = 0;
+        vehicleType = null;
+        flying = false;
+        playerHeight = 1.7;
+        selectWeapon(0, false);
         weaponRig.visible = true;
         rocketRig.visible = false;
         vehicleRig.visible = false;
+        aircraftRig.visible = false;
         pickups.splice(0).forEach(removePickup);
         powerStatus.textContent = "";
         damageClock = 0;
@@ -1059,7 +1363,7 @@
         yaw = 0;
         pitch = 0;
         camera.position.set(0, 1.7, 7);
-        drones.splice(0).forEach(d => scene.remove(d.group));
+        drones.splice(0).forEach(releaseDrone);
         projectiles.splice(0).forEach(p => scene.remove(p.mesh));
         updateHud();
         hud.classList.remove("hidden-ui");
@@ -1068,37 +1372,37 @@
         renderer.domElement.requestPointerLock();
       }
 
-      function endGame(won) {
+      function endGame() {
         if (!running) return;
         running = false;
         rocketLauncherTime = 0;
         vehicleTime = 0;
+        vehicleType = null;
         weaponRig.visible = true;
         rocketRig.visible = false;
         vehicleRig.visible = false;
+        aircraftRig.visible = false;
         if (document.pointerLockElement) document.exitPointerLock();
-        subtitle.textContent = won ? "封鎖解除 — 你守住了霓虹街區。" : "護盾歸零 — 無人機突破了防線。";
+        subtitle.textContent = "護盾歸零 — 敵人突破了防線。";
         startButton.textContent = "再次出擊";
         overlay.classList.remove("hidden");
         hud.classList.add("hidden-ui");
         const note = document.querySelector(".footer-note");
-        note.textContent = "最終分數　" + String(score).padStart(5, "0") + "　·　點擊重新開始";
+        const survivedSeconds = Math.floor(elapsed);
+        const survivedTime = String(Math.floor(survivedSeconds / 60)).padStart(2, "0") + ":" + String(survivedSeconds % 60).padStart(2, "0");
+        note.textContent = "存活 " + survivedTime + "　·　最終分數 " + String(score).padStart(5, "0") + "　·　點擊重新開始";
       }
 
       function update(delta) {
         if (!running) return;
+        const previousElapsed = elapsed;
         elapsed += delta;
         weaponRecoil = Math.max(0, weaponRecoil - delta * .75);
         weaponFlash = Math.max(0, weaponFlash - delta);
         muzzleFlash.intensity = weaponFlash > 0 ? 4 : 0;
         muzzleFlashMesh.visible = weaponFlash > 0;
-        timeLeft = Math.max(0, timeLeft - delta);
-        if (timeLeft <= 0) {
-          updateHud();
-          endGame(true);
-          return;
-        }
-        const wave = Math.floor((60 - timeLeft) / 15) + 1;
+        const wave = Math.floor(elapsed / 15) + 1;
+        const difficultyWave = Math.min(wave, 15);
         if (health < 100) {
           if (healthRegenDelay > 0) {
             healthRegenDelay = Math.max(0, healthRegenDelay - delta);
@@ -1110,18 +1414,21 @@
         rapidFireTime = Math.max(0, rapidFireTime - delta);
         rocketLauncherTime = Math.max(0, rocketLauncherTime - delta);
         vehicleTime = Math.max(0, vehicleTime - delta);
+        if (vehicleTime <= 0) vehicleType = null;
         const activePowers = [];
         if (health < 100 && healthRegenDelay <= 0) activePowers.push("生命回復 +4/s");
+        if (flying) activePowers.push("飛行中（K 降落）");
         if (invulnerableTime > 0) activePowers.push("無敵護盾 " + Math.ceil(invulnerableTime) + "s");
         if (rapidFireTime > 0) activePowers.push("快速射擊 " + Math.ceil(rapidFireTime) + "s");
         if (rocketLauncherTime > 0) activePowers.push("火箭筒 " + Math.ceil(rocketLauncherTime) + "s");
-        if (vehicleTime > 0) activePowers.push("載具衝撞 " + Math.ceil(vehicleTime) + "s");
+        if (vehicleTime > 0) activePowers.push((vehicleType === "aircraft" ? "飛機" : "汽車") + "衝撞 " + Math.ceil(vehicleTime) + "s");
         powerStatus.textContent = activePowers.join("　·　");
-        vehicleRig.visible = vehicleTime > 0;
-        weaponRig.visible = vehicleTime <= 0 && rocketLauncherTime <= 0;
-        rocketRig.visible = vehicleTime <= 0 && rocketLauncherTime > 0;
+        vehicleRig.visible = vehicleTime > 0 && vehicleType === "car";
+        aircraftRig.visible = vehicleTime > 0 && vehicleType === "aircraft";
+        weaponRig.visible = (vehicleTime <= 0 || vehicleType === "aircraft") && rocketLauncherTime <= 0;
+        rocketRig.visible = (vehicleTime <= 0 || vehicleType === "aircraft") && rocketLauncherTime > 0;
+        if (aircraftRig.visible) planePropeller.rotation.z += delta * 24;
 
-        const moveSpeed = vehicleTime > 0 ? (keys.has("Shift") ? 18 : 12) : keys.has("Shift") ? 10 : 5.2;
         const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
         const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
         const movement = new THREE.Vector3();
@@ -1129,26 +1436,41 @@
         if (keys.has("KeyS")) movement.sub(forward);
         if (keys.has("KeyD")) movement.add(right);
         if (keys.has("KeyA")) movement.sub(right);
+        const sprinting = keys.has("Shift") && movement.lengthSq() > 0;
+        const moveSpeed = vehicleTime > 0
+          ? (vehicleType === "aircraft" ? (sprinting ? 32 : 22) : (sprinting ? 24 : 12))
+          : (sprinting ? 15.6 : 5.2);
+        const targetFov = sprinting ? 90 : 76;
+        const nextFov = camera.fov + (targetFov - camera.fov) * Math.min(1, delta * 8);
+        if (Math.abs(nextFov - camera.fov) > .01) {
+          camera.fov = nextFov;
+          camera.updateProjectionMatrix();
+        }
         if (movement.lengthSq()) {
           movement.normalize().multiplyScalar(moveSpeed * delta);
           camera.position.add(movement);
           camera.position.x = THREE.MathUtils.clamp(camera.position.x, -170, 170);
           camera.position.z = THREE.MathUtils.clamp(camera.position.z, -170, 170);
         }
-        camera.position.y = 1.7 + (movement.lengthSq() ? Math.sin(elapsed * 12) * .025 : 0);
         const isMoving = movement.lengthSq() > 0;
+        const targetPlayerHeight = vehicleTime > 0
+          ? (vehicleType === "aircraft" ? 9 : 1.7)
+          : (flying ? 7 : 1.7);
+        playerHeight += (targetPlayerHeight - playerHeight) * Math.min(1, delta * 3);
+        camera.position.y = playerHeight + (isMoving ? Math.sin(elapsed * (sprinting ? 20 : 12)) * (sprinting ? .055 : .025) : 0);
         weaponRig.position.x = .4 + (isMoving ? Math.sin(elapsed * 6) * .018 : 0);
-        weaponRig.position.y = -.37 + (isMoving ? Math.abs(Math.sin(elapsed * 12)) * .02 : 0) - weaponRecoil * .25;
+        weaponRig.position.y = -.37 + (isMoving ? Math.abs(Math.sin(elapsed * (sprinting ? 20 : 12))) * (sprinting ? .045 : .02) : 0) - weaponRecoil * .25;
         weaponRig.rotation.x = weaponRecoil;
         camera.rotation.order = "YXZ";
         camera.rotation.y = yaw;
         camera.rotation.x = pitch;
+        if (mouseDown && weaponTypes[selectedWeapon].automatic && rocketLauncherTime <= 0) shoot();
 
         spawnClock -= delta;
-        const maxDrones = Math.min(7, 2 + wave);
+        const maxDrones = Math.min(7, 2 + difficultyWave);
         if (spawnClock <= 0 && drones.filter(d => d.alive).length < maxDrones) {
           spawnDrone();
-          spawnClock = Math.max(.58, 1.45 - wave * .13) + Math.random() * .35;
+          spawnClock = Math.max(.58, 1.45 - difficultyWave * .13) + Math.random() * .35;
         }
 
         pickupSpawnClock -= delta;
@@ -1175,7 +1497,14 @@
                 showToast("火箭筒啟動 — 爆炸範圍 5.5m");
               } else if (pickup.type === "vehicle") {
                 vehicleTime = 10;
-                showToast("載具啟動 — 衝撞可撞毀敵人");
+                vehicleType = "car";
+                flying = false;
+                showToast("汽車載具啟動 — 衝撞可撞毀敵人");
+              } else if (pickup.type === "aircraft") {
+                vehicleTime = 60;
+                vehicleType = "aircraft";
+                flying = false;
+                showToast("飛機載具啟動 — 可射擊並加速衝撞敵人");
               } else {
                 rapidFireTime = 8;
                 showToast("快速射擊啟動");
@@ -1195,6 +1524,7 @@
         let vehicleRams = 0;
         for (const drone of drones) {
           if (!drone.alive) continue;
+          if (drone.mixer) drone.mixer.update(delta);
           const position = drone.group.position;
           const toPlayer = camera.position.clone().sub(position);
           let flatDistance = Math.hypot(toPlayer.x, toPlayer.z);
@@ -1202,10 +1532,9 @@
           const side = new THREE.Vector3(-direction.z, 0, direction.x).multiplyScalar(drone.strafe);
           position.addScaledVector(direction, drone.speed * delta);
           position.addScaledVector(side, Math.sin(elapsed * 1.6 + drone.phase) * .55 * delta);
-          position.y = 1.8 + Math.sin(elapsed * 2.6 + drone.phase) * .45 + Math.min(1.1, flatDistance * .04);
+          position.y = 0;
           flatDistance = Math.hypot(camera.position.x - position.x, camera.position.z - position.z);
-          drone.group.rotation.y = Math.atan2(toPlayer.x, toPlayer.z) + Math.sin(elapsed + drone.phase) * .15;
-          drone.group.rotation.z = Math.sin(elapsed * 2.1 + drone.phase) * .08;
+          drone.group.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
           if (vehicleTime > 0 && isMoving && flatDistance < 3.2) {
             if (destroyDrone(drone)) vehicleRams++;
             continue;
@@ -1215,8 +1544,8 @@
             if (drone.shootClock <= 0) {
               const from = position.clone();
               const to = camera.position.clone().add(new THREE.Vector3(0, -.2, 0));
-              createProjectile(from, to, 0xff477f, 12 + wave * .7, true);
-              drone.shootClock = 1.6 + Math.random() * 1.3 - wave * .08;
+              createProjectile(from, to, 0xff477f, 12 + difficultyWave * .7, true);
+              drone.shootClock = 1.6 + Math.random() * 1.3 - difficultyWave * .08;
             }
           }
           if (flatDistance < 2.7) {
@@ -1292,7 +1621,7 @@
           toastClock -= delta;
           if (toastClock <= 0) toast.classList.remove("show");
         }
-        if (Math.floor(elapsed / 15) !== Math.floor((elapsed - delta) / 15)) showToast("第 " + wave + " 波 — 敵方增援");
+        if (Math.floor(elapsed / 15) !== Math.floor(previousElapsed / 15)) showToast("第 " + wave + " 波 — 敵方增援");
         updateHud();
       }
 
@@ -1311,6 +1640,7 @@
       });
       document.addEventListener("pointerlockchange", () => {
         locked = document.pointerLockElement === renderer.domElement;
+        if (!locked) mouseDown = false;
         if (running && !locked) {
           overlay.classList.remove("hidden");
           subtitle.textContent = "任務暫停 — 點擊繼續。";
@@ -1326,11 +1656,26 @@
         pitch = THREE.MathUtils.clamp(pitch, -1.28, 1.28);
       });
       document.addEventListener("mousedown", event => {
-        if (event.button === 0) shoot();
+        if (event.button !== 0) return;
+        mouseDown = true;
+        shoot();
+      });
+      document.addEventListener("mouseup", event => {
+        if (event.button === 0) mouseDown = false;
       });
       document.addEventListener("keydown", event => {
         keys.add(event.code);
         if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) event.preventDefault();
+        if (running) {
+          if (event.code === "Digit1") selectWeapon(0, true);
+          if (event.code === "Digit2") selectWeapon(1, true);
+          if (event.code === "Digit3") selectWeapon(2, true);
+          if (event.code === "Digit4") selectWeapon(3, true);
+          if (event.code === "KeyK" && !event.repeat && vehicleTime <= 0) {
+            flying = !flying;
+            showToast(flying ? "起飛 — 再按 K 降落" : "降落");
+          }
+        }
         if (event.code === "Escape" && running && !locked) {
           overlay.classList.remove("hidden");
           subtitle.textContent = "任務暫停 — 點擊繼續。";
@@ -1338,7 +1683,10 @@
         }
       });
       document.addEventListener("keyup", event => keys.delete(event.code));
-      window.addEventListener("blur", () => keys.clear());
+      window.addEventListener("blur", () => {
+        keys.clear();
+        mouseDown = false;
+      });
       window.addEventListener("resize", () => {
         camera.aspect = innerWidth / innerHeight;
         camera.updateProjectionMatrix();
