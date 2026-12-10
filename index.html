@@ -284,6 +284,7 @@
       <div class="brand">N//B <small>BREACH PROTOCOL</small></div>
       <div class="stats">
         <div><span class="stat-label">分數 / SCORE</span><strong id="score" class="stat-value">00000</strong></div>
+        <div><span class="stat-label">累積擊殺 / KILLS</span><strong id="kills" class="stat-value">0</strong></div>
         <div><span class="stat-label">存活時間 / SURVIVED</span><strong id="timer" class="stat-value">00:00</strong></div>
         <div><span class="stat-label">波次 / WAVE</span><strong id="wave" class="stat-value">01</strong></div>
       </div>
@@ -295,8 +296,8 @@
       <div class="health-heading"><span>生命值 / HP</span><strong id="health-value">100 / 100</strong></div>
       <div class="health-track"><div id="health-fill"></div></div>
     </div>
-    <div class="hint"><b>W A S D</b> 移動　·　<b>滑鼠</b> 瞄準　·　<b>左鍵</b> 射擊　·　<b>1–4</b> 換槍　·　<b>K</b> 起飛 / 降落　·　<b>Shift</b> 衝刺　·　<b>Esc</b> 暫停</div>
-    <div class="ammo-wrap"><div class="ammo-number"><span>∞</span></div><div id="weapon-name">脈衝步槍</div><div class="ammo-caption">1 步槍　·　2 衝鋒槍　·　3 霰彈槍　·　4 機槍</div></div>
+    <div class="hint"><b>W A S D</b> 移動　·　<b>滑鼠</b> 控制方向與瞄準　·　<b>空白鍵</b> 按住連射　·　<b>1–5</b> 換武器　·　<b>K</b> 起飛 / 降落　·　<b>Shift</b> 衝刺　·　<b>Esc</b> 暫停</div>
+    <div class="ammo-wrap"><div class="ammo-number"><span>∞</span></div><div id="weapon-name">脈衝步槍</div><div class="ammo-caption">1 步槍　·　2 衝鋒槍　·　3 霰彈槍　·　4 機槍　·　5 寶劍</div></div>
   </div>
   <div id="damage"></div>
   <div id="overlay">
@@ -305,12 +306,14 @@
       <h1>NEON<span>//</span><br>BREACH</h1>
       <div id="overlay-subtitle" class="subtitle">突破封鎖，迎戰無盡敵潮。</div>
       <div class="instructions">
-        <div class="instruction"><b>W A S D</b>在競技場中移動</div>
-        <div class="instruction"><b>滑鼠移動</b>轉向與瞄準</div>
-        <div class="instruction"><b>左鍵點擊</b>發射能量彈</div>
+        <div class="instruction"><b>W A S D</b>移動</div>
+        <div class="instruction"><b>滑鼠移動</b>控制方向與瞄準</div>
+        <div class="instruction"><b>左鍵點擊</b>單發射擊</div>
+        <div class="instruction"><b>空白鍵（按住）</b>連續射擊</div>
         <div class="instruction"><b>Shift</b>快速衝刺閃避</div>
         <div class="instruction"><b>1 / 2 / 3 / 4</b>切換步槍、衝鋒槍、霰彈槍、機槍</div>
-        <div class="instruction"><b>4 + 按住左鍵</b>機槍持續連射</div>
+        <div class="instruction"><b>5</b>切換寶劍（扇形範圍攻擊）</div>
+        <div class="instruction"><b>4 + 按住左鍵 / 空白鍵</b>機槍持續連射</div>
         <div class="instruction"><b>K</b>切換起飛與降落</div>
       </div>
       <button id="start-button">啟動任務</button>
@@ -321,6 +324,8 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/fflate@0.6.10/umd/index.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
   <script>
     (() => {
@@ -329,6 +334,7 @@
       const startButton = document.getElementById("start-button");
       const hud = document.getElementById("hud");
       const scoreEl = document.getElementById("score");
+      const killsEl = document.getElementById("kills");
       const timerEl = document.getElementById("timer");
       const waveEl = document.getElementById("wave");
       const healthEl = document.getElementById("health-value");
@@ -375,7 +381,7 @@
       camera.position.set(0, 1.7, 7);
       scene.add(camera);
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
       renderer.setSize(innerWidth, innerHeight);
       renderer.outputEncoding = THREE.sRGBEncoding;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -385,16 +391,9 @@
       scene.add(new THREE.HemisphereLight(0x91cfff, 0x171326, 1.1));
       const ambient = new THREE.AmbientLight(0x62728f, 0.32);
       scene.add(ambient);
-
-      const cyanLight = new THREE.PointLight(0x23dfff, 2.4, 30);
-      cyanLight.position.set(-11, 5, -12);
-      scene.add(cyanLight);
-      const pinkLight = new THREE.PointLight(0xff267f, 2.8, 28);
-      pinkLight.position.set(11, 4, -10);
-      scene.add(pinkLight);
-      const backLight = new THREE.PointLight(0x6554ff, 2.2, 24);
-      backLight.position.set(0, 7, -22);
-      scene.add(backLight);
+      const daylight = new THREE.DirectionalLight(0xffefd0, 1.3);
+      daylight.position.set(-30, 55, -45);
+      scene.add(daylight);
 
       const weaponRig = new THREE.Group();
       weaponRig.position.set(.4, -.37, -.85);
@@ -596,6 +595,43 @@
       muzzleFlash.position.set(0, .035, -.94);
       weaponRig.add(muzzleFlash);
 
+      const swordRig = new THREE.Group();
+      swordRig.position.set(.56, -.43, -.78);
+      swordRig.visible = false;
+      camera.add(swordRig);
+      const swordBladeMat = new THREE.MeshStandardMaterial({
+        color: 0xb8faff,
+        emissive: 0x167f9a,
+        emissiveIntensity: 1.6,
+        metalness: .82,
+        roughness: .22
+      });
+      const swordHiltMat = new THREE.MeshStandardMaterial({ color: 0x343b50, roughness: .38, metalness: .7 });
+      const swordAccentMat = new THREE.MeshStandardMaterial({
+        color: 0xffc15e,
+        emissive: 0x8c4a0b,
+        emissiveIntensity: .7,
+        metalness: .62,
+        roughness: .3
+      });
+      const swordBlade = new THREE.Mesh(new THREE.BoxGeometry(.17, .075, 1.05), swordBladeMat);
+      swordBlade.position.set(0, .08, -.68);
+      swordRig.add(swordBlade);
+      const swordTip = new THREE.Mesh(new THREE.ConeGeometry(.12, .28, 4), swordBladeMat);
+      swordTip.rotation.x = -Math.PI / 2;
+      swordTip.position.set(0, .08, -1.32);
+      swordRig.add(swordTip);
+      const swordGuard = new THREE.Mesh(new THREE.BoxGeometry(.48, .09, .12), swordAccentMat);
+      swordGuard.position.set(0, .02, -.12);
+      swordRig.add(swordGuard);
+      const swordGrip = new THREE.Mesh(new THREE.CylinderGeometry(.065, .075, .34, 8), swordHiltMat);
+      swordGrip.rotation.x = Math.PI / 2;
+      swordGrip.position.set(0, .02, .08);
+      swordRig.add(swordGrip);
+      const swordPommel = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), swordAccentMat);
+      swordPommel.position.set(0, .02, .27);
+      swordRig.add(swordPommel);
+
       const rocketRig = new THREE.Group();
       rocketRig.position.set(.4, -.37, -.85);
       rocketRig.scale.setScalar(1.55);
@@ -730,151 +766,123 @@
         aircraftRig.add(wingLight);
       }
 
-      const floorMat = new THREE.MeshStandardMaterial({ color: 0x26352f, roughness: .96, metalness: .04 });
+      const floorMat = new THREE.MeshStandardMaterial({ color: 0x55595d, roughness: .95, metalness: .04 });
       const floor = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), floorMat);
       floor.rotation.x = -Math.PI / 2;
       floor.position.y = -0.05;
       scene.add(floor);
 
-      const grid = new THREE.GridHelper(340, 85, 0x277f83, 0x39534e);
-      grid.position.y = 0.015;
-      grid.material.transparent = true;
-      grid.material.opacity = .12;
-      scene.add(grid);
-
-      const terrain = new THREE.Group();
-      scene.add(terrain);
-      const hillGeometry = new THREE.IcosahedronGeometry(1, 1);
-      const hillMaterials = [
-        new THREE.MeshStandardMaterial({ color: 0x354b46, roughness: 1 }),
-        new THREE.MeshStandardMaterial({ color: 0x42534d, roughness: 1 }),
-        new THREE.MeshStandardMaterial({ color: 0x354450, roughness: 1 })
-      ];
-      for (let i = 0; i < 28; i++) {
-        const angle = Math.random() * Math.PI * 2;
-        const distance = 95 + Math.random() * 110;
-        const height = 8 + Math.random() * 14;
-        const hill = new THREE.Mesh(hillGeometry, hillMaterials[i % hillMaterials.length]);
-        hill.scale.set(18 + Math.random() * 20, height, 18 + Math.random() * 24);
-        hill.position.set(Math.cos(angle) * distance, height * .82, Math.sin(angle) * distance);
-        hill.rotation.y = Math.random() * Math.PI;
-        terrain.add(hill);
-      }
-
-      const rockGeometry = new THREE.IcosahedronGeometry(1, 0);
-      const rockMaterial = new THREE.MeshStandardMaterial({ color: 0x3e5554, roughness: .92, metalness: .06 });
-      const beaconMaterial = new THREE.MeshStandardMaterial({
-        color: 0x41dbe5,
-        emissive: 0x0d7880,
-        emissiveIntensity: 1.25,
-        metalness: .5
-      });
-      for (let i = 0; i < 34; i++) {
-        const angle = Math.random() * Math.PI * 2;
-        const distance = 22 + Math.random() * 70;
-        const size = .7 + Math.random() * 2.2;
-        const rock = new THREE.Mesh(rockGeometry, rockMaterial);
-        rock.scale.set(size * (1 + Math.random()), size * (.55 + Math.random() * .5), size);
-        rock.position.set(Math.cos(angle) * distance, size * .5, Math.sin(angle) * distance);
-        rock.rotation.set(Math.random() * .4, Math.random() * Math.PI, Math.random() * .4);
-        terrain.add(rock);
-      }
-      for (let i = 0; i < 12; i++) {
-        const angle = Math.random() * Math.PI * 2;
-        const distance = 30 + Math.random() * 75;
-        const height = 1.8 + Math.random() * 2.4;
-        const beacon = new THREE.Group();
-        const post = new THREE.Mesh(new THREE.BoxGeometry(.38, height, .38), rockMaterial);
-        post.position.y = height / 2;
-        beacon.add(post);
-        const lamp = new THREE.Mesh(new THREE.BoxGeometry(.42, .12, .42), beaconMaterial);
-        lamp.position.y = height * .72;
-        beacon.add(lamp);
-        beacon.position.set(Math.cos(angle) * distance, 0, Math.sin(angle) * distance);
-        terrain.add(beacon);
-        const glow = new THREE.PointLight(0x36dce9, .8, 10);
-        glow.position.set(beacon.position.x, height + .5, beacon.position.z);
-        terrain.add(glow);
-      }
-
       if (THREE.GLTFLoader) {
         const cityLoader = new THREE.GLTFLoader();
-        const addCityRing = (models, radius, scale, phase) => {
-          models.forEach((name, index) => {
-            const angle = -Math.PI / 2 + phase + index * Math.PI * 2 / models.length;
-            const distance = radius + (index % 2) * 8;
-            cityLoader.load(
-              "./Models/GLB%20format/" + name + ".glb",
-              gltf => {
-                const building = gltf.scene;
-                building.scale.setScalar(scale * (index % 3 === 0 ? 1.08 : 1));
-                building.position.set(Math.cos(angle) * distance, 0, Math.sin(angle) * distance);
-                building.rotation.y = -angle;
-                scene.add(building);
-              },
-              undefined,
-              error => console.error("Failed to load city model: " + name, error)
-            );
+        const loadCityModel = (url, name, onLoad) => {
+          cityLoader.load(
+            url,
+            gltf => onLoad(gltf.scene),
+            undefined,
+            error => console.error("Failed to load city asset: " + name, error)
+          );
+        };
+        const streetAxes = [-72, 0, 72];
+        const tileSize = 18;
+        const shadeRoad = model => {
+          model.traverse(object => {
+            if (!object.isMesh) return;
+            object.receiveShadow = true;
+            const materials = Array.isArray(object.material) ? object.material : [object.material];
+            materials.forEach(material => {
+              if (material.color) material.color.multiplyScalar(.72);
+            });
           });
         };
-        addCityRing(
-          "building-a building-b building-c building-d building-e building-f building-g building-h building-i building-j building-k building-l building-m building-n".split(" "),
-          72, 9, 0
-        );
-        addCityRing(
-          "low-detail-building-a low-detail-building-b low-detail-building-c low-detail-building-d low-detail-building-e low-detail-building-f low-detail-building-g low-detail-building-h low-detail-building-i low-detail-building-j low-detail-building-k low-detail-building-l low-detail-building-m low-detail-building-n low-detail-building-wide-a low-detail-building-wide-b".split(" "),
-          94, 12, Math.PI / 16
-        );
-        addCityRing(
-          "building-skyscraper-a building-skyscraper-b building-skyscraper-c building-skyscraper-d building-skyscraper-e".split(" "),
-          122, 9, Math.PI / 5
-        );
-      } else {
-        console.error("GLTFLoader failed to load; city models are unavailable.");
-      }
+        const addRoadTile = (model, x, z, rotation) => {
+          const tile = model.clone(true);
+          tile.scale.setScalar(tileSize);
+          tile.position.set(x, 0, z);
+          tile.rotation.y = rotation;
+          tile.traverse(object => {
+            if (object.isMesh) object.receiveShadow = true;
+          });
+          scene.add(tile);
+        };
+        loadCityModel("./assets/city-kit-roads/road-straight.glb", "road-straight", straightRoad => {
+          shadeRoad(straightRoad);
+          loadCityModel("./assets/city-kit-roads/road-crossroad.glb", "road-crossroad", crossroads => {
+            shadeRoad(crossroads);
+            for (const x of streetAxes) {
+              for (let index = -8; index <= 8; index++) {
+                const z = index * tileSize;
+                const intersection = streetAxes.includes(z);
+                addRoadTile(intersection ? crossroads : straightRoad, x, z, 0);
+              }
+            }
+            for (const z of streetAxes) {
+              for (let index = -8; index <= 8; index++) {
+                const x = index * tileSize;
+                if (streetAxes.includes(x)) continue;
+                addRoadTile(straightRoad, x, z, Math.PI / 2);
+              }
+            }
+          });
+        });
 
-      const cloudCanvas = document.createElement("canvas");
-      cloudCanvas.width = 512;
-      cloudCanvas.height = 192;
-      const cloudContext = cloudCanvas.getContext("2d");
-      cloudContext.fillStyle = "rgba(255,255,255,.55)";
-      [
-        [100, 120, 55], [150, 100, 64], [210, 118, 58],
-        [275, 108, 72], [350, 122, 60], [405, 133, 44]
-      ].forEach(([x, y, radius]) => {
-        const puff = cloudContext.createRadialGradient(x, y, radius * .15, x, y, radius);
-        puff.addColorStop(0, "rgba(255,255,255,.78)");
-        puff.addColorStop(1, "rgba(255,255,255,0)");
-        cloudContext.fillStyle = puff;
-        cloudContext.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-      });
-      const cloudTexture = new THREE.CanvasTexture(cloudCanvas);
-      const cloudMaterial = new THREE.SpriteMaterial({
-        map: cloudTexture,
-        transparent: true,
-        depthWrite: false,
-        opacity: .75
-      });
-      [
-        [-18, 15, -37, 26, 8],
-        [8, 18, -44, 30, 9],
-        [29, 14, -34, 24, 7],
-        [-35, 18, -25, 22, 7],
-        [-9, 22, -58, 34, 10],
-        [36, 19, -53, 26, 8]
-      ].forEach(([x, y, z, width, height]) => {
-        const cloud = new THREE.Sprite(cloudMaterial);
-        cloud.position.set(x, y, z);
-        cloud.scale.set(width, height, 1);
-        scene.add(cloud);
-      });
+        const addCityBlocks = (models, lots, scale) => {
+          models.forEach((name, index) => {
+            const [x, z] = lots[index];
+            loadCityModel("./Models/GLB%20format/" + name + ".glb", name, building => {
+              building.scale.setScalar(scale * (index % 3 === 0 ? 1.08 : 1));
+              building.position.set(x, 0, z);
+              building.rotation.y = x < 0 ? -Math.PI / 2 : Math.PI / 2;
+              scene.add(building);
+            });
+          });
+        };
+        addCityBlocks(
+          "low-detail-building-a low-detail-building-c low-detail-building-e low-detail-building-g low-detail-building-i low-detail-building-k low-detail-building-wide-a low-detail-building-wide-b".split(" "),
+          [[-36, -36], [36, -36], [-36, 36], [36, 36], [-108, -36], [108, -36], [-108, 36], [108, 36]],
+          12
+        );
+        addCityBlocks(
+          "building-skyscraper-a building-skyscraper-c building-skyscraper-e".split(" "),
+          [[-108, -108], [108, -108], [108, 108]],
+          9
+        );
+        loadCityModel("./assets/city-kit-roads/electricity-pole.glb", "electricity-pole", poleModel => {
+          for (const z of [-126, -54, 18, 90, 162]) {
+            for (const x of [-12, 12]) {
+              const pole = poleModel.clone(true);
+              pole.scale.setScalar(8);
+              pole.position.set(x, 0, z);
+              scene.add(pole);
+            }
+          }
+        });
+        loadCityModel("./assets/city-kit-roads/dumpster.glb", "dumpster", dumpsterModel => {
+          for (const [x, z, rotation] of [[-25, -30, 0], [25, 32, Math.PI], [-86, -15, Math.PI / 2], [86, 20, -Math.PI / 2]]) {
+            const dumpster = dumpsterModel.clone(true);
+            dumpster.scale.setScalar(7);
+            dumpster.position.set(x, 0, z);
+            dumpster.rotation.y = rotation;
+            scene.add(dumpster);
+          }
+        });
+        loadCityModel("./assets/city-kit-roads/construction-cone.glb", "construction-cone", coneModel => {
+          for (const [x, z] of [[-10, -24], [-8, -24], [8, 24], [10, 24]]) {
+            const cone = coneModel.clone(true);
+            cone.scale.setScalar(8);
+            cone.position.set(x, 0, z);
+            scene.add(cone);
+          }
+        });
+      } else {
+        console.error("GLTFLoader failed to load; city scenery is unavailable.");
+      }
 
       const droneBodyMat = new THREE.MeshStandardMaterial({ color: 0x252f44, roughness: .28, metalness: .76 });
       const droneGlowMat = new THREE.MeshStandardMaterial({ color: 0xff5d9d, emissive: 0xff176f, emissiveIntensity: 2.3, metalness: .2 });
       const droneCoreMat = new THREE.MeshStandardMaterial({ color: 0xaafaff, emissive: 0x19dfff, emissiveIntensity: 3.2 });
       const drones = [];
-      let alienModel = null;
-      let alienAnimations = [];
+      const enemyModels = [];
+      const enemyJumpAnimations = [];
       const projectiles = [];
       const sparks = [];
       const explosions = [];
@@ -886,13 +894,15 @@
         { name: "脈衝步槍", cooldown: 170, pellets: 1, spread: 0, recoil: .12, color: 0x83ffff, projectileSpeed: 65 },
         { name: "衝鋒槍", cooldown: 90, pellets: 1, spread: .012, recoil: .07, color: 0x63ffb7, projectileSpeed: 72 },
         { name: "霰彈槍", cooldown: 620, pellets: 7, spread: .055, recoil: .26, color: 0xffbd63, projectileSpeed: 48 },
-        { name: "電磁機槍", cooldown: 75, pellets: 1, spread: .02, recoil: .08, color: 0xff9a62, projectileSpeed: 76, automatic: true }
+        { name: "電磁機槍", cooldown: 75, pellets: 1, spread: .02, recoil: .08, color: 0xff9a62, projectileSpeed: 76, automatic: true },
+        { name: "寶劍", cooldown: 650, melee: true }
       ];
       let yaw = 0;
       let pitch = 0;
       let running = false;
       let locked = false;
       let score = 0;
+      let killCount = 0;
       let health = 100;
       let healthRegenDelay = 0;
       let elapsed = 0;
@@ -914,12 +924,14 @@
       let weaponFlash = 0;
       let selectedWeapon = 0;
       let mouseDown = false;
+      let spaceDown = false;
+      let swordSwingTime = 0;
       let lastFrame = performance.now();
 
-      function attachAlien(drone) {
-        if (!alienModel || !drone.alive) return;
-        const character = THREE.SkeletonUtils.clone(alienModel);
-        character.scale.setScalar(2.2);
+      function attachEnemyCharacter(drone) {
+        if (!enemyModels.length || !drone.alive) return;
+        const model = enemyModels[0];
+        const character = THREE.SkeletonUtils.clone(model.root);
         if (drone.fallback) {
           drone.group.remove(drone.fallback);
           drone.fallback.traverse(object => {
@@ -930,24 +942,83 @@
         drone.group.add(character);
         drone.character = character;
         drone.mixer = new THREE.AnimationMixer(character);
-        const walkAnimation = alienAnimations.find(animation => animation.name === "walk");
-        if (walkAnimation) drone.mixer.clipAction(walkAnimation).play();
+        if (model.animations.length) {
+          drone.walkAction = drone.mixer.clipAction(model.animations[0]);
+          drone.walkAction.play();
+        }
       }
 
-      if (THREE.GLTFLoader && THREE.SkeletonUtils) {
-        const characterLoader = new THREE.GLTFLoader();
-        characterLoader.load(
-          "./kenney_mini-characters/Models/GLB%20format/character-alien.glb",
-          gltf => {
-            alienModel = gltf.scene;
-            alienAnimations = gltf.animations;
-            drones.forEach(attachAlien);
-          },
-          undefined,
-          error => console.error("Failed to load alien character model.", error)
-        );
+      function keepAnimationInPlace(clip, emphasizeJump) {
+        clip.tracks.forEach(track => {
+          if (!track.name.endsWith("mixamorigHips.position")) return;
+          const firstX = track.values[0];
+          const firstY = track.values[1];
+          const firstZ = track.values[2];
+          for (let i = 0; i < track.values.length; i += 3) {
+            track.values[i] = firstX;
+            if (emphasizeJump) track.values[i + 1] = firstY + (track.values[i + 1] - firstY) * 1.5;
+            track.values[i + 2] = firstZ;
+          }
+        });
+      }
+
+      function playEnemyJump(drone) {
+        const clip = enemyJumpAnimations[0];
+        if (!clip || !drone.walkAction || drone.jumpTime > 0) return;
+        if (!drone.jumpAction) {
+          drone.jumpAction = drone.mixer.clipAction(clip);
+          drone.jumpAction.setLoop(THREE.LoopOnce, 1);
+          drone.jumpAction.clampWhenFinished = true;
+        }
+        drone.walkAction.fadeOut(.12);
+        drone.jumpAction.reset().fadeIn(.12).play();
+        drone.jumpTime = clip.duration;
+        drone.jumpClock = 2.5 + Math.random() * 2.5;
+      }
+
+      if (THREE.FBXLoader && THREE.SkeletonUtils) {
+        const characterLoader = new THREE.FBXLoader();
+        [
+          { name: "Goofy Running", url: "./001/Goofy%20Running.fbx" },
+          { name: "Great Sword Jump", url: "./001/Great%20Sword%20Jump.fbx" }
+        ].forEach(asset => {
+          characterLoader.load(
+            asset.url,
+            fbx => {
+              (fbx.animations || []).forEach(clip => keepAnimationInPlace(clip, asset.name === "Great Sword Jump"));
+              const bounds = new THREE.Box3().setFromObject(fbx);
+              const size = bounds.getSize(new THREE.Vector3());
+              if (!size.y) {
+                if (asset.name === "Great Sword Jump" && fbx.animations.length) {
+                  enemyJumpAnimations.push(...fbx.animations);
+                  return;
+                }
+                console.error("Enemy character model has no measurable height: " + asset.name);
+                return;
+              }
+              fbx.scale.setScalar(2.35 / size.y);
+              fbx.updateMatrixWorld(true);
+              bounds.setFromObject(fbx);
+              const center = bounds.getCenter(new THREE.Vector3());
+              fbx.position.x -= center.x;
+              fbx.position.y -= bounds.min.y;
+              fbx.position.z -= center.z;
+              fbx.updateMatrixWorld(true);
+              fbx.traverse(object => {
+                if (!object.isMesh) return;
+                object.castShadow = true;
+                object.frustumCulled = true;
+              });
+              enemyModels.push({ name: asset.name, root: fbx, animations: fbx.animations || [] });
+              drones.forEach(attachEnemyCharacter);
+              console.info("Loaded enemy character: " + asset.name);
+            },
+            undefined,
+            error => console.error("Failed to load enemy character: " + asset.name, error)
+          );
+        });
       } else {
-        console.error("GLTFLoader or SkeletonUtils failed to load; using the fallback drone model.");
+        console.error("FBXLoader or SkeletonUtils failed to load; using the fallback drone model.");
       }
 
       function releaseDrone(drone) {
@@ -994,6 +1065,10 @@
           fallback,
           character: null,
           mixer: null,
+          walkAction: null,
+          jumpAction: null,
+          jumpTime: 0,
+          jumpClock: 1 + Math.random() * 1.5,
           phase: Math.random() * Math.PI * 2,
           speed: 1.05 + Math.random() * .6 + wave * .08,
           strafe: Math.random() > .5 ? 1 : -1,
@@ -1003,7 +1078,7 @@
           wave
         };
         drones.push(drone);
-        attachAlien(drone);
+        attachEnemyCharacter(drone);
         return drone;
       }
 
@@ -1161,6 +1236,7 @@
       function destroyDrone(drone) {
         if (!drone.alive) return 0;
         drone.alive = false;
+        killCount++;
         const burstPosition = drone.group.position.clone();
         burstPosition.y += 1;
         burst(burstPosition, 0x5dffff);
@@ -1226,11 +1302,14 @@
 
       function updateHud() {
         scoreEl.textContent = String(score).padStart(5, "0");
+        killsEl.textContent = String(killCount);
         const survivedSeconds = Math.floor(elapsed);
         timerEl.textContent = String(Math.floor(survivedSeconds / 60)).padStart(2, "0") + ":" + String(survivedSeconds % 60).padStart(2, "0");
         waveEl.textContent = String(Math.floor(elapsed / 15) + 1).padStart(2, "0");
         healthEl.textContent = Math.round(health) + " / 100";
-        weaponNameEl.textContent = rocketLauncherTime > 0 ? "火箭筒（限時）" : weaponTypes[selectedWeapon].name;
+        weaponNameEl.textContent = rocketLauncherTime > 0 && selectedWeapon !== 4
+          ? "火箭筒（限時）"
+          : weaponTypes[selectedWeapon].name;
         healthFill.style.width = health + "%";
         if (health <= 35) {
           healthFill.style.background = "linear-gradient(90deg, #ff3d77, #ff9a7a)";
@@ -1254,6 +1333,7 @@
         smgModel.visible = index === 1;
         shotgunModel.visible = index === 2;
         machineGunModel.visible = index === 3;
+        swordRig.visible = index === 4;
         updateHud();
         if (notify) showToast("切換至 " + weaponTypes[index].name);
       }
@@ -1271,12 +1351,32 @@
       function shoot() {
         if (!running || !locked || (vehicleTime > 0 && vehicleType !== "aircraft")) return;
         const now = performance.now();
-        const usingRocket = rocketLauncherTime > 0;
         const weapon = weaponTypes[selectedWeapon];
-        const cooldown = usingRocket ? 650 : rapidFireTime > 0 ? Math.max(45, weapon.cooldown * .5) : weapon.cooldown;
+        const usingRocket = rocketLauncherTime > 0 && !weapon.melee;
+        const cooldown = weapon.melee
+          ? (rapidFireTime > 0 ? Math.max(45, weapon.cooldown * .5) : weapon.cooldown)
+          : usingRocket ? 650 : rapidFireTime > 0 ? Math.max(45, weapon.cooldown * .5) : weapon.cooldown;
         if (now - lastShot < cooldown) return;
         lastShot = now;
-        weaponRecoil = usingRocket ? .2 : weapon.recoil;
+        weaponRecoil = weapon.melee ? 0 : usingRocket ? .2 : weapon.recoil;
+        if (weapon.melee) {
+          swordSwingTime = .34;
+          const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+          let hitCount = 0;
+          for (const drone of drones) {
+            if (!drone.alive) continue;
+            const target = drone.group.position.clone();
+            target.y += 1;
+            const offset = target.sub(camera.position);
+            if (offset.length() > 5.5) continue;
+            offset.y = 0;
+            if (offset.lengthSq() > 0 && forward.dot(offset.normalize()) < .25) continue;
+            destroyDrone(drone);
+            hitCount++;
+          }
+          showToast(hitCount ? "寶劍橫掃！擊破 " + hitCount + " 個目標" : "寶劍橫掃");
+          return;
+        }
         weaponFlash = .055;
         if (!usingRocket) {
           muzzleFlash.intensity = 4;
@@ -1302,7 +1402,7 @@
           const liveMeshes = [];
           for (const drone of drones) if (drone.alive) drone.group.traverse(obj => { if (obj.isMesh) liveMeshes.push(obj); });
           const hits = raycaster.intersectObjects(liveMeshes, false);
-          const origin = camera.position.clone();
+          const origin = weaponRig.localToWorld(new THREE.Vector3(0, .035, -1.02));
           const direction = raycaster.ray.direction.clone();
           let destination = origin.clone().add(direction.clone().multiplyScalar(45));
           if (hits.length) {
@@ -1313,8 +1413,9 @@
               hitAny = true;
             }
           }
+          const projectileDirection = destination.clone().sub(origin).normalize();
           createProjectile(
-            origin.add(direction.clone().multiplyScalar(.45)),
+            origin.clone().add(projectileDirection.clone().multiplyScalar(.45)),
             destination,
             weapon.color,
             weapon.projectileSpeed,
@@ -1338,6 +1439,7 @@
           return;
         }
         score = 0;
+        killCount = 0;
         health = 100;
         healthRegenDelay = 0;
         elapsed = 0;
@@ -1353,6 +1455,7 @@
         selectWeapon(0, false);
         weaponRig.visible = true;
         rocketRig.visible = false;
+        swordRig.visible = false;
         vehicleRig.visible = false;
         aircraftRig.visible = false;
         pickups.splice(0).forEach(removePickup);
@@ -1360,8 +1463,12 @@
         damageClock = 0;
         hitCount = 0;
         lastHit = -10;
+        swordSwingTime = 0;
+        swordRig.position.set(.56, -.43, -.78);
+        swordRig.rotation.set(0, 0, 0);
         yaw = 0;
         pitch = 0;
+        spaceDown = false;
         camera.position.set(0, 1.7, 7);
         drones.splice(0).forEach(releaseDrone);
         projectiles.splice(0).forEach(p => scene.remove(p.mesh));
@@ -1375,11 +1482,13 @@
       function endGame() {
         if (!running) return;
         running = false;
+        spaceDown = false;
         rocketLauncherTime = 0;
         vehicleTime = 0;
         vehicleType = null;
         weaponRig.visible = true;
         rocketRig.visible = false;
+        swordRig.visible = false;
         vehicleRig.visible = false;
         aircraftRig.visible = false;
         if (document.pointerLockElement) document.exitPointerLock();
@@ -1390,7 +1499,7 @@
         const note = document.querySelector(".footer-note");
         const survivedSeconds = Math.floor(elapsed);
         const survivedTime = String(Math.floor(survivedSeconds / 60)).padStart(2, "0") + ":" + String(survivedSeconds % 60).padStart(2, "0");
-        note.textContent = "存活 " + survivedTime + "　·　最終分數 " + String(score).padStart(5, "0") + "　·　點擊重新開始";
+        note.textContent = "存活 " + survivedTime + "　·　擊殺 " + killCount + "　·　最終分數 " + String(score).padStart(5, "0") + "　·　點擊重新開始";
       }
 
       function update(delta) {
@@ -1425,9 +1534,21 @@
         powerStatus.textContent = activePowers.join("　·　");
         vehicleRig.visible = vehicleTime > 0 && vehicleType === "car";
         aircraftRig.visible = vehicleTime > 0 && vehicleType === "aircraft";
-        weaponRig.visible = (vehicleTime <= 0 || vehicleType === "aircraft") && rocketLauncherTime <= 0;
-        rocketRig.visible = (vehicleTime <= 0 || vehicleType === "aircraft") && rocketLauncherTime > 0;
+        const swordSelected = selectedWeapon === 4;
+        weaponRig.visible = !swordSelected && (vehicleTime <= 0 || vehicleType === "aircraft") && rocketLauncherTime <= 0;
+        rocketRig.visible = !swordSelected && (vehicleTime <= 0 || vehicleType === "aircraft") && rocketLauncherTime > 0;
+        swordRig.visible = swordSelected && (vehicleTime <= 0 || vehicleType === "aircraft");
         if (aircraftRig.visible) planePropeller.rotation.z += delta * 24;
+        if (swordSwingTime > 0) {
+          swordSwingTime = Math.max(0, swordSwingTime - delta);
+          const progress = 1 - swordSwingTime / .34;
+          swordRig.position.x = .56 - Math.sin(progress * Math.PI) * .72;
+          swordRig.rotation.y = -.85 + progress * 1.7;
+          swordRig.rotation.z = -.12 - Math.sin(progress * Math.PI) * .38;
+        } else {
+          swordRig.position.x = .56;
+          swordRig.rotation.set(0, 0, 0);
+        }
 
         const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
         const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -1460,11 +1581,11 @@
         camera.position.y = playerHeight + (isMoving ? Math.sin(elapsed * (sprinting ? 20 : 12)) * (sprinting ? .055 : .025) : 0);
         weaponRig.position.x = .4 + (isMoving ? Math.sin(elapsed * 6) * .018 : 0);
         weaponRig.position.y = -.37 + (isMoving ? Math.abs(Math.sin(elapsed * (sprinting ? 20 : 12))) * (sprinting ? .045 : .02) : 0) - weaponRecoil * .25;
-        weaponRig.rotation.x = weaponRecoil;
         camera.rotation.order = "YXZ";
         camera.rotation.y = yaw;
         camera.rotation.x = pitch;
-        if (mouseDown && weaponTypes[selectedWeapon].automatic && rocketLauncherTime <= 0) shoot();
+        weaponRig.rotation.x = weaponRecoil;
+        if (spaceDown || mouseDown && weaponTypes[selectedWeapon].automatic) shoot();
 
         spawnClock -= delta;
         const maxDrones = Math.min(7, 2 + difficultyWave);
@@ -1525,8 +1646,19 @@
         for (const drone of drones) {
           if (!drone.alive) continue;
           if (drone.mixer) drone.mixer.update(delta);
+          if (drone.jumpTime > 0) {
+            drone.jumpTime -= delta;
+            if (drone.jumpTime <= 0) {
+              drone.jumpAction.stop();
+              if (drone.walkAction) drone.walkAction.reset().fadeIn(.12).play();
+            }
+          } else {
+            drone.jumpClock -= delta;
+            if (drone.jumpClock <= 0) playEnemyJump(drone);
+          }
           const position = drone.group.position;
-          const toPlayer = camera.position.clone().sub(position);
+          const playerTarget = camera.position.clone();
+          const toPlayer = playerTarget.clone().sub(position);
           let flatDistance = Math.hypot(toPlayer.x, toPlayer.z);
           const direction = new THREE.Vector3(toPlayer.x, 0, toPlayer.z).normalize();
           const side = new THREE.Vector3(-direction.z, 0, direction.x).multiplyScalar(drone.strafe);
@@ -1543,8 +1675,9 @@
             drone.shootClock -= delta;
             if (drone.shootClock <= 0) {
               const from = position.clone();
-              const to = camera.position.clone().add(new THREE.Vector3(0, -.2, 0));
+              const to = camera.position.clone();
               createProjectile(from, to, 0xff477f, 12 + difficultyWave * .7, true);
+              playEnemyJump(drone);
               drone.shootClock = 1.6 + Math.random() * 1.3 - difficultyWave * .08;
             }
           }
@@ -1640,7 +1773,10 @@
       });
       document.addEventListener("pointerlockchange", () => {
         locked = document.pointerLockElement === renderer.domElement;
-        if (!locked) mouseDown = false;
+        if (!locked) {
+          mouseDown = false;
+          spaceDown = false;
+        }
         if (running && !locked) {
           overlay.classList.remove("hidden");
           subtitle.textContent = "任務暫停 — 點擊繼續。";
@@ -1667,10 +1803,15 @@
         keys.add(event.code);
         if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) event.preventDefault();
         if (running) {
+          if (event.code === "Space" && locked) {
+            spaceDown = true;
+            if (!event.repeat) shoot();
+          }
           if (event.code === "Digit1") selectWeapon(0, true);
           if (event.code === "Digit2") selectWeapon(1, true);
           if (event.code === "Digit3") selectWeapon(2, true);
           if (event.code === "Digit4") selectWeapon(3, true);
+          if (event.code === "Digit5") selectWeapon(4, true);
           if (event.code === "KeyK" && !event.repeat && vehicleTime <= 0) {
             flying = !flying;
             showToast(flying ? "起飛 — 再按 K 降落" : "降落");
@@ -1682,16 +1823,20 @@
           startButton.textContent = "繼續任務";
         }
       });
-      document.addEventListener("keyup", event => keys.delete(event.code));
+      document.addEventListener("keyup", event => {
+        keys.delete(event.code);
+        if (event.code === "Space") spaceDown = false;
+      });
       window.addEventListener("blur", () => {
         keys.clear();
         mouseDown = false;
+        spaceDown = false;
       });
       window.addEventListener("resize", () => {
         camera.aspect = innerWidth / innerHeight;
         camera.updateProjectionMatrix();
         renderer.setSize(innerWidth, innerHeight);
-        renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
       });
     })();
   </script>
