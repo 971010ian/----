@@ -296,7 +296,7 @@
       <div class="health-heading"><span>生命值 / HP</span><strong id="health-value">100 / 100</strong></div>
       <div class="health-track"><div id="health-fill"></div></div>
     </div>
-    <div class="hint"><b>W A S D</b> 移動　·　<b>滑鼠</b> 控制方向與瞄準　·　<b>空白鍵</b> 按住連射　·　<b>1–5</b> 換武器　·　<b>K</b> 起飛 / 降落　·　<b>Shift</b> 衝刺　·　<b>Esc</b> 暫停</div>
+    <div class="hint"><b>W A S D</b> 移動　·　<b>滑鼠</b> 控制方向與瞄準　·　<b>空白鍵</b> 按住連射　·　<b>J</b> 火球　·　<b>1–5</b> 換武器　·　<b>K</b> 起飛 / 降落　·　<b>Shift</b> 衝刺　·　<b>Esc</b> 暫停</div>
     <div class="ammo-wrap"><div class="ammo-number"><span>∞</span></div><div id="weapon-name">脈衝步槍</div><div class="ammo-caption">1 步槍　·　2 衝鋒槍　·　3 霰彈槍　·　4 機槍　·　5 寶劍</div></div>
   </div>
   <div id="damage"></div>
@@ -310,6 +310,7 @@
         <div class="instruction"><b>滑鼠移動</b>控制方向與瞄準</div>
         <div class="instruction"><b>左鍵點擊</b>單發射擊</div>
         <div class="instruction"><b>空白鍵（按住）</b>連續射擊</div>
+        <div class="instruction"><b>J</b>發射火球（範圍爆炸）</div>
         <div class="instruction"><b>Shift</b>快速衝刺閃避</div>
         <div class="instruction"><b>1 / 2 / 3 / 4</b>切換步槍、衝鋒槍、霰彈槍、機槍</div>
         <div class="instruction"><b>5</b>切換寶劍（扇形範圍攻擊）</div>
@@ -347,8 +348,9 @@
       const subtitle = document.getElementById("overlay-subtitle");
 
       const scene = new THREE.Scene();
+      window.__rainScene = scene;
       scene.background = new THREE.Color(0x80bddd);
-      scene.fog = new THREE.FogExp2(0x91b9ca, .0026);
+      scene.fog = new THREE.FogExp2(0x91b9ca, .0007);
       const sky = new THREE.Mesh(
         new THREE.SphereGeometry(90, 32, 20),
         new THREE.ShaderMaterial({
@@ -377,8 +379,8 @@
       );
       scene.add(sky);
 
-      const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.1, 230);
-      camera.position.set(0, 1.7, 7);
+      const camera = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.1, 7000);
+      camera.position.set(0, 6.5, 7);
       scene.add(camera);
       const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
       renderer.setPixelRatio(Math.min(devicePixelRatio, 1.35));
@@ -774,107 +776,35 @@
 
       if (THREE.GLTFLoader) {
         const cityLoader = new THREE.GLTFLoader();
-        const loadCityModel = (url, name, onLoad) => {
-          cityLoader.load(
-            url,
-            gltf => onLoad(gltf.scene),
-            undefined,
-            error => console.error("Failed to load city asset: " + name, error)
-          );
-        };
-        const streetAxes = [-72, 0, 72];
-        const tileSize = 18;
-        const shadeRoad = model => {
-          model.traverse(object => {
-            if (!object.isMesh) return;
-            object.receiveShadow = true;
-            const materials = Array.isArray(object.material) ? object.material : [object.material];
-            materials.forEach(material => {
-              if (material.color) material.color.multiplyScalar(.72);
+        sky.visible = false;
+        floor.visible = false;
+        scene.background = new THREE.Color(0x9fb0ba);
+        scene.fog = null;
+        cityLoader.load(
+          "./city.glb",
+          gltf => {
+            const environment = gltf.scene;
+            window.__cityEnvironment = environment;
+            const bounds = new THREE.Box3().setFromObject(environment);
+            const size = bounds.getSize(new THREE.Vector3());
+            const scale = 900 / Math.max(size.x, size.z);
+            environment.scale.setScalar(scale);
+            environment.updateMatrixWorld(true);
+            const scaledBounds = new THREE.Box3().setFromObject(environment);
+            const scaledCenter = scaledBounds.getCenter(new THREE.Vector3());
+            environment.position.set(-scaledCenter.x, -scaledBounds.min.y + .02, -scaledCenter.z);
+            environment.traverse(object => {
+              if (!object.isMesh) return;
+              object.castShadow = true;
+              object.receiveShadow = true;
             });
-          });
-        };
-        const addRoadTile = (model, x, z, rotation) => {
-          const tile = model.clone(true);
-          tile.scale.setScalar(tileSize);
-          tile.position.set(x, 0, z);
-          tile.rotation.y = rotation;
-          tile.traverse(object => {
-            if (object.isMesh) object.receiveShadow = true;
-          });
-          scene.add(tile);
-        };
-        loadCityModel("./assets/city-kit-roads/road-straight.glb", "road-straight", straightRoad => {
-          shadeRoad(straightRoad);
-          loadCityModel("./assets/city-kit-roads/road-crossroad.glb", "road-crossroad", crossroads => {
-            shadeRoad(crossroads);
-            for (const x of streetAxes) {
-              for (let index = -8; index <= 8; index++) {
-                const z = index * tileSize;
-                const intersection = streetAxes.includes(z);
-                addRoadTile(intersection ? crossroads : straightRoad, x, z, 0);
-              }
-            }
-            for (const z of streetAxes) {
-              for (let index = -8; index <= 8; index++) {
-                const x = index * tileSize;
-                if (streetAxes.includes(x)) continue;
-                addRoadTile(straightRoad, x, z, Math.PI / 2);
-              }
-            }
-          });
-        });
-
-        const addCityBlocks = (models, lots, scale) => {
-          models.forEach((name, index) => {
-            const [x, z] = lots[index];
-            loadCityModel("./Models/GLB%20format/" + name + ".glb", name, building => {
-              building.scale.setScalar(scale * (index % 3 === 0 ? 1.08 : 1));
-              building.position.set(x, 0, z);
-              building.rotation.y = x < 0 ? -Math.PI / 2 : Math.PI / 2;
-              scene.add(building);
-            });
-          });
-        };
-        addCityBlocks(
-          "low-detail-building-a low-detail-building-c low-detail-building-e low-detail-building-g low-detail-building-i low-detail-building-k low-detail-building-wide-a low-detail-building-wide-b".split(" "),
-          [[-36, -36], [36, -36], [-36, 36], [36, 36], [-108, -36], [108, -36], [-108, 36], [108, 36]],
-          12
+            scene.add(environment);
+          },
+          undefined,
+          error => console.error("Failed to load city environment", error)
         );
-        addCityBlocks(
-          "building-skyscraper-a building-skyscraper-c building-skyscraper-e".split(" "),
-          [[-108, -108], [108, -108], [108, 108]],
-          9
-        );
-        loadCityModel("./assets/city-kit-roads/electricity-pole.glb", "electricity-pole", poleModel => {
-          for (const z of [-126, -54, 18, 90, 162]) {
-            for (const x of [-12, 12]) {
-              const pole = poleModel.clone(true);
-              pole.scale.setScalar(8);
-              pole.position.set(x, 0, z);
-              scene.add(pole);
-            }
-          }
-        });
-        loadCityModel("./assets/city-kit-roads/dumpster.glb", "dumpster", dumpsterModel => {
-          for (const [x, z, rotation] of [[-25, -30, 0], [25, 32, Math.PI], [-86, -15, Math.PI / 2], [86, 20, -Math.PI / 2]]) {
-            const dumpster = dumpsterModel.clone(true);
-            dumpster.scale.setScalar(7);
-            dumpster.position.set(x, 0, z);
-            dumpster.rotation.y = rotation;
-            scene.add(dumpster);
-          }
-        });
-        loadCityModel("./assets/city-kit-roads/construction-cone.glb", "construction-cone", coneModel => {
-          for (const [x, z] of [[-10, -24], [-8, -24], [8, 24], [10, 24]]) {
-            const cone = coneModel.clone(true);
-            cone.scale.setScalar(8);
-            cone.position.set(x, 0, z);
-            scene.add(cone);
-          }
-        });
       } else {
-        console.error("GLTFLoader failed to load; city scenery is unavailable.");
+        console.error("GLTFLoader failed to load; city environment is unavailable.");
       }
 
       const droneBodyMat = new THREE.MeshStandardMaterial({ color: 0x252f44, roughness: .28, metalness: .76 });
@@ -888,17 +818,20 @@
       const explosions = [];
       const pickups = [];
       const keys = new Set();
+      const firingAudio = new Audio("./firing.mp3");
+      firingAudio.preload = "auto";
+      firingAudio.volume = .32;
       const raycaster = new THREE.Raycaster();
       const center = new THREE.Vector2(0, 0);
       const weaponTypes = [
-        { name: "脈衝步槍", cooldown: 170, pellets: 1, spread: 0, recoil: .12, color: 0x83ffff, projectileSpeed: 65 },
-        { name: "衝鋒槍", cooldown: 90, pellets: 1, spread: .012, recoil: .07, color: 0x63ffb7, projectileSpeed: 72 },
-        { name: "霰彈槍", cooldown: 620, pellets: 7, spread: .055, recoil: .26, color: 0xffbd63, projectileSpeed: 48 },
-        { name: "電磁機槍", cooldown: 75, pellets: 1, spread: .02, recoil: .08, color: 0xff9a62, projectileSpeed: 76, automatic: true },
-        { name: "寶劍", cooldown: 650, melee: true }
+        { name: "脈衝步槍", cooldown: 170, pellets: 1, spread: 0, recoil: .12, color: 0x83ffff, projectileSpeed: 65, damage: 34 },
+        { name: "衝鋒槍", cooldown: 90, pellets: 1, spread: .012, recoil: .07, color: 0x63ffb7, projectileSpeed: 72, damage: 28 },
+        { name: "霰彈槍", cooldown: 620, pellets: 7, spread: .055, recoil: .26, color: 0xffbd63, projectileSpeed: 48, damage: 18 },
+        { name: "電磁機槍", cooldown: 75, pellets: 1, spread: .02, recoil: .08, color: 0xff9a62, projectileSpeed: 76, automatic: true, damage: 24 },
+        { name: "寶劍", cooldown: 650, melee: true, damage: 100 }
       ];
       let yaw = 0;
-      let pitch = 0;
+      let pitch = 0.42;
       let running = false;
       let locked = false;
       let score = 0;
@@ -906,10 +839,11 @@
       let health = 100;
       let healthRegenDelay = 0;
       let elapsed = 0;
-      let playerHeight = 1.7;
+      let playerHeight = 6.5;
       let flying = false;
       let lastShot = 0;
       let spawnClock = 0;
+      let bossSpawnedWave = 0;
       let pickupSpawnClock = 3;
       let invulnerableTime = 0;
       let rapidFireTime = 0;
@@ -925,6 +859,7 @@
       let selectedWeapon = 0;
       let mouseDown = false;
       let spaceDown = false;
+      let lastFireball = -850;
       let swordSwingTime = 0;
       let lastFrame = performance.now();
 
@@ -1021,6 +956,52 @@
         console.error("FBXLoader or SkeletonUtils failed to load; using the fallback drone model.");
       }
 
+      function createEnemyHealthBar(drone) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 128;
+        canvas.height = 16;
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.minFilter = THREE.LinearFilter;
+        texture.magFilter = THREE.LinearFilter;
+        const material = new THREE.SpriteMaterial({
+          map: texture,
+          transparent: true,
+          depthTest: false,
+          depthWrite: false
+        });
+        const bar = new THREE.Sprite(material);
+        bar.position.set(0, drone.isBoss ? 3.45 : 2.55, 0);
+        bar.scale.set(drone.isBoss ? 3.2 : 2.2, drone.isBoss ? .38 : .28, 1);
+        bar.renderOrder = 100;
+        drone.group.add(bar);
+        drone.healthBar = bar;
+        drone.healthCanvas = canvas;
+        updateEnemyHealthBar(drone);
+      }
+
+      function updateEnemyHealthBar(drone) {
+        if (!drone.healthBar) return;
+        const canvas = drone.healthCanvas;
+        const context = canvas.getContext("2d");
+        const ratio = THREE.MathUtils.clamp(drone.hp / drone.maxHp, 0, 1);
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = "rgba(20, 28, 38, .92)";
+        context.fillRect(0, 2, 128, 12);
+        context.fillStyle = ratio > .5 ? "#62f5ff" : ratio > .25 ? "#ffb84f" : "#ff477f";
+        context.fillRect(2, 4, Math.round(124 * ratio), 8);
+        context.strokeStyle = "rgba(255, 255, 255, .75)";
+        context.lineWidth = 2;
+        context.strokeRect(1, 3, 126, 10);
+        if (drone.isBoss) {
+          context.fillStyle = "#ffffff";
+          context.font = "bold 9px sans-serif";
+          context.textAlign = "center";
+          context.fillText("BOSS", 64, 1);
+        }
+        drone.healthBar.material.map.needsUpdate = true;
+        drone.healthBar.visible = drone.alive;
+      }
+
       function releaseDrone(drone) {
         if (drone.released) return;
         drone.released = true;
@@ -1033,11 +1014,16 @@
             if (object.geometry) object.geometry.dispose();
           });
         }
+        if (drone.healthBar) {
+          drone.healthBar.material.map.dispose();
+          drone.healthBar.material.dispose();
+        }
         scene.remove(drone.group);
       }
 
-      function makeDrone(x, z, wave) {
+      function makeDrone(x, z, wave, isBoss = false) {
         const group = new THREE.Group();
+        if (isBoss) group.scale.setScalar(2.35);
         const fallback = new THREE.Group();
         const body = new THREE.Mesh(new THREE.IcosahedronGeometry(.62, 1), droneBodyMat);
         body.scale.set(1.18, .65, .88);
@@ -1058,7 +1044,7 @@
           fallback.add(rotor);
         }
         group.add(fallback);
-        group.position.set(x, 0, z);
+        group.position.set(x, playerHeight, z);
         scene.add(group);
         const drone = {
           group,
@@ -1070,14 +1056,20 @@
           jumpTime: 0,
           jumpClock: 1 + Math.random() * 1.5,
           phase: Math.random() * Math.PI * 2,
-          speed: 1.05 + Math.random() * .6 + wave * .08,
+          speed: isBoss ? .72 + wave * .045 : 1.05 + Math.random() * .6 + wave * .08,
           strafe: Math.random() > .5 ? 1 : -1,
-          shootClock: 1.4 + Math.random() * 2.3,
+          shootClock: isBoss ? 1.0 + Math.random() * 1.2 : 1.4 + Math.random() * 2.3,
           alive: true,
+          isBoss,
+          hp: isBoss ? 500 + wave * 250 : 100,
+          maxHp: isBoss ? 500 + wave * 250 : 100,
+          healthBar: null,
+          healthCanvas: null,
           released: false,
           wave
         };
         drones.push(drone);
+        createEnemyHealthBar(drone);
         attachEnemyCharacter(drone);
         return drone;
       }
@@ -1088,6 +1080,16 @@
         const z = THREE.MathUtils.clamp(camera.position.z + Math.sin(angle) * radius, -165, 165);
         const x = THREE.MathUtils.clamp(camera.position.x + Math.cos(angle) * radius, -165, 165);
         makeDrone(x, z, Math.min(15, Math.floor(elapsed / 15) + 1));
+      }
+
+      function spawnBoss() {
+        const wave = Math.min(15, Math.floor(elapsed / 15) + 1);
+        const angle = Math.random() * Math.PI * 2;
+        const radius = 24;
+        const x = THREE.MathUtils.clamp(camera.position.x + Math.cos(angle) * radius, -165, 165);
+        const z = THREE.MathUtils.clamp(camera.position.z + Math.sin(angle) * radius, -165, 165);
+        makeDrone(x, z, wave, true);
+        showToast("第 " + wave + " 波 Boss 出現！");
       }
 
       function spawnPickup() {
@@ -1171,7 +1173,7 @@
         const distance = THREE.MathUtils.randFloat(8, 26);
         const x = THREE.MathUtils.clamp(camera.position.x + Math.cos(angle) * distance, -160, 160);
         const z = THREE.MathUtils.clamp(camera.position.z + Math.sin(angle) * distance, -160, 160);
-        group.position.set(x, .95, z);
+        group.position.set(x, playerHeight, z);
         scene.add(group);
         pickups.push({ group, type, life: 15, phase: Math.random() * Math.PI * 2 });
       }
@@ -1198,6 +1200,38 @@
         scene.add(mesh);
         const direction = to.clone().sub(from).normalize();
         projectiles.push({ mesh, velocity: direction.multiplyScalar(speed), life: 2, enemy });
+      }
+
+      function createFireball(from, direction) {
+        const fireball = new THREE.Group();
+        const core = new THREE.Mesh(
+          new THREE.SphereGeometry(.28, 12, 10),
+          new THREE.MeshBasicMaterial({ color: 0xff6a24, toneMapped: false })
+        );
+        fireball.add(core);
+        fireball.add(new THREE.PointLight(0xff4b16, 2.5, 5));
+        fireball.position.copy(from);
+        scene.add(fireball);
+        projectiles.push({
+          mesh: fireball,
+          velocity: direction.clone().multiplyScalar(24),
+          life: 2,
+          enemy: false,
+          isFireball: true
+        });
+      }
+
+      function removeProjectile(projectile) {
+        scene.remove(projectile.mesh);
+        const materials = new Set();
+        projectile.mesh.traverse(object => {
+          if (object.geometry) object.geometry.dispose();
+          if (object.material) {
+            const objectMaterials = Array.isArray(object.material) ? object.material : [object.material];
+            objectMaterials.forEach(material => materials.add(material));
+          }
+        });
+        materials.forEach(material => material.dispose());
       }
 
       function createRocket(from, direction, distance) {
@@ -1233,6 +1267,17 @@
         });
       }
 
+      function damageDrone(drone, amount) {
+        if (!drone.alive) return 0;
+        drone.hp = Math.max(0, drone.hp - amount);
+        updateEnemyHealthBar(drone);
+        if (drone.hp <= 0) return destroyDrone(drone);
+        showToast(drone.isBoss
+          ? "Boss 受創！" + drone.hp + "/" + drone.maxHp
+          : "命中！敵人血量 " + drone.hp + "/100");
+        return 0;
+      }
+
       function destroyDrone(drone) {
         if (!drone.alive) return 0;
         drone.alive = false;
@@ -1243,7 +1288,9 @@
         releaseDrone(drone);
         const combo = elapsed - lastHit < 2.2;
         hitCount = combo ? hitCount + 1 : 1;
-        score += 100 + (combo ? Math.min(hitCount - 1, 8) * 25 : 0);
+        score += drone.isBoss
+          ? 1000 + 250 * drone.wave
+          : 100 + (combo ? Math.min(hitCount - 1, 8) * 25 : 0);
         lastHit = elapsed;
         updateHud();
         return hitCount;
@@ -1261,7 +1308,7 @@
       function explodeRocket(position) {
         const radius = 5.5;
         const affected = drones.filter(drone => drone.alive && drone.group.position.distanceTo(position) <= radius);
-        for (const drone of affected) destroyDrone(drone);
+        for (const drone of affected) damageDrone(drone, drone.isBoss ? 220 : 1000);
         burst(position, 0xff8a4f);
 
         const flash = new THREE.Mesh(
@@ -1282,6 +1329,32 @@
         scene.add(light);
         explosions.push({ mesh: flash, light, life: .32 });
         showToast(affected.length ? "火箭爆炸！擊破 " + affected.length + " 架" : "火箭爆炸");
+      }
+
+      function explodeFireball(position) {
+        const radius = 2.8;
+        const affected = drones.filter(drone => drone.alive && drone.group.position.distanceTo(position) <= radius);
+        for (const drone of affected) damageDrone(drone, drone.isBoss ? 180 : 1000);
+        burst(position, 0xff762e);
+
+        const flash = new THREE.Mesh(
+          new THREE.SphereGeometry(1, 16, 12),
+          new THREE.MeshBasicMaterial({
+            color: 0xff762e,
+            transparent: true,
+            opacity: .58,
+            depthWrite: false,
+            side: THREE.BackSide
+          })
+        );
+        flash.position.copy(position);
+        flash.scale.setScalar(.2);
+        scene.add(flash);
+        const light = new THREE.PointLight(0xff4b16, 4, radius * 2);
+        light.position.copy(position);
+        scene.add(light);
+        explosions.push({ mesh: flash, light, life: .32 });
+        showToast(affected.length ? "火球爆炸！擊破 " + affected.length + " 架" : "火球爆炸");
       }
 
       function burst(position, color) {
@@ -1348,6 +1421,12 @@
         if (health <= 0) endGame();
       }
 
+      function playFiringSound() {
+        const sound = firingAudio.cloneNode();
+        sound.volume = firingAudio.volume;
+        sound.play().catch(() => {});
+      }
+
       function shoot() {
         if (!running || !locked || (vehicleTime > 0 && vehicleType !== "aircraft")) return;
         const now = performance.now();
@@ -1371,12 +1450,13 @@
             if (offset.length() > 5.5) continue;
             offset.y = 0;
             if (offset.lengthSq() > 0 && forward.dot(offset.normalize()) < .25) continue;
-            destroyDrone(drone);
+            damageDrone(drone, drone.isBoss ? 100 : 1000);
             hitCount++;
           }
           showToast(hitCount ? "寶劍橫掃！擊破 " + hitCount + " 個目標" : "寶劍橫掃");
           return;
         }
+        playFiringSound();
         weaponFlash = .055;
         if (!usingRocket) {
           muzzleFlash.intensity = 4;
@@ -1409,7 +1489,8 @@
             destination = hits[0].point;
             const targetDrone = findDroneForObject(hits[0].object);
             if (targetDrone) {
-              comboCount = destroyDrone(targetDrone);
+              const killed = damageDrone(targetDrone, weapon.damage);
+              comboCount = killed || comboCount;
               hitAny = true;
             }
           }
@@ -1444,6 +1525,7 @@
         healthRegenDelay = 0;
         elapsed = 0;
         spawnClock = .25;
+        bossSpawnedWave = 0;
         pickupSpawnClock = 3;
         invulnerableTime = 0;
         rapidFireTime = 0;
@@ -1451,7 +1533,7 @@
         vehicleTime = 0;
         vehicleType = null;
         flying = false;
-        playerHeight = 1.7;
+        playerHeight = 6.5;
         selectWeapon(0, false);
         weaponRig.visible = true;
         rocketRig.visible = false;
@@ -1467,11 +1549,12 @@
         swordRig.position.set(.56, -.43, -.78);
         swordRig.rotation.set(0, 0, 0);
         yaw = 0;
-        pitch = 0;
+        pitch = 0.42;
         spaceDown = false;
-        camera.position.set(0, 1.7, 7);
+        lastFireball = -850;
+        camera.position.set(0, 6.5, 7);
         drones.splice(0).forEach(releaseDrone);
-        projectiles.splice(0).forEach(p => scene.remove(p.mesh));
+        projectiles.splice(0).forEach(removeProjectile);
         updateHud();
         hud.classList.remove("hidden-ui");
         overlay.classList.add("hidden");
@@ -1512,6 +1595,10 @@
         muzzleFlashMesh.visible = weaponFlash > 0;
         const wave = Math.floor(elapsed / 15) + 1;
         const difficultyWave = Math.min(wave, 15);
+        if (bossSpawnedWave !== wave) {
+          bossSpawnedWave = wave;
+          spawnBoss();
+        }
         if (health < 100) {
           if (healthRegenDelay > 0) {
             healthRegenDelay = Math.max(0, healthRegenDelay - delta);
@@ -1575,8 +1662,8 @@
         }
         const isMoving = movement.lengthSq() > 0;
         const targetPlayerHeight = vehicleTime > 0
-          ? (vehicleType === "aircraft" ? 9 : 1.7)
-          : (flying ? 7 : 1.7);
+          ? (vehicleType === "aircraft" ? 13.5 : 6.5)
+          : (flying ? 11.5 : 6.5);
         playerHeight += (targetPlayerHeight - playerHeight) * Math.min(1, delta * 3);
         camera.position.y = playerHeight + (isMoving ? Math.sin(elapsed * (sprinting ? 20 : 12)) * (sprinting ? .055 : .025) : 0);
         weaponRig.position.x = .4 + (isMoving ? Math.sin(elapsed * 6) * .018 : 0);
@@ -1603,7 +1690,7 @@
           const pickup = pickups[i];
           pickup.life -= delta;
           pickup.group.rotation.y += delta * 1.5;
-          pickup.group.position.y = .95 + Math.sin(elapsed * 2.4 + pickup.phase) * .12;
+          pickup.group.position.y = camera.position.y + Math.sin(elapsed * 2.4 + pickup.phase) * .12;
           if (pickup.group.position.distanceTo(camera.position) < 1.65) {
             if (pickup.type === "shield") {
               invulnerableTime = 6;
@@ -1664,11 +1751,11 @@
           const side = new THREE.Vector3(-direction.z, 0, direction.x).multiplyScalar(drone.strafe);
           position.addScaledVector(direction, drone.speed * delta);
           position.addScaledVector(side, Math.sin(elapsed * 1.6 + drone.phase) * .55 * delta);
-          position.y = 0;
+          position.y = camera.position.y;
           flatDistance = Math.hypot(camera.position.x - position.x, camera.position.z - position.z);
           drone.group.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
           if (vehicleTime > 0 && isMoving && flatDistance < 3.2) {
-            if (destroyDrone(drone)) vehicleRams++;
+            if (damageDrone(drone, drone.isBoss ? 300 : 1000)) vehicleRams++;
             continue;
           }
           if (flatDistance < 5.5) {
@@ -1696,28 +1783,35 @@
             const impact = drones.some(drone => drone.alive && drone.group.position.distanceTo(p.mesh.position) < .75);
             if (impact || p.life <= 0) {
               const blastPosition = p.mesh.position.clone();
-              scene.remove(p.mesh);
-              p.mesh.traverse(object => {
-                if (object.geometry) object.geometry.dispose();
-                if (object.material) {
-                  const objectMaterials = Array.isArray(object.material) ? object.material : [object.material];
-                  objectMaterials.forEach(material => material.dispose());
-                }
-              });
+              removeProjectile(p);
               projectiles.splice(i, 1);
               explodeRocket(blastPosition);
             }
             continue;
           }
+          if (p.isFireball) {
+            const impact = drones.some(drone => {
+              const target = drone.group.position.clone();
+              target.y += 1;
+              return drone.alive && target.distanceTo(p.mesh.position) < .9;
+            });
+            if (impact || p.life <= 0) {
+              const blastPosition = p.mesh.position.clone();
+              removeProjectile(p);
+              projectiles.splice(i, 1);
+              explodeFireball(blastPosition);
+            }
+            continue;
+          }
           if (p.enemy && p.mesh.position.distanceTo(camera.position) < .42) {
             burst(p.mesh.position, 0xff477f);
-            scene.remove(p.mesh);
+            removeProjectile(p);
             projectiles.splice(i, 1);
             takeDamage(8);
             continue;
           }
           if (p.life <= 0) {
-            scene.remove(p.mesh);
+            removeProjectile(p);
             projectiles.splice(i, 1);
           }
         }
@@ -1806,6 +1900,13 @@
           if (event.code === "Space" && locked) {
             spaceDown = true;
             if (!event.repeat) shoot();
+          }
+          if (event.code === "KeyJ" && locked && !event.repeat && performance.now() - lastFireball >= 850) {
+            lastFireball = performance.now();
+            const direction = new THREE.Vector3();
+            camera.getWorldDirection(direction);
+            createFireball(camera.position.clone().add(direction.clone().multiplyScalar(.7)), direction);
+            playFiringSound();
           }
           if (event.code === "Digit1") selectWeapon(0, true);
           if (event.code === "Digit2") selectWeapon(1, true);
