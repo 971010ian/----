@@ -833,6 +833,12 @@
       movementAudio.preload = "auto";
       movementAudio.loop = true;
       movementAudio.volume = .35;
+      const carPickupAudio = new Audio("./driving1.mp3");
+      carPickupAudio.preload = "auto";
+      carPickupAudio.volume = .7;
+      const aircraftPickupAudio = new Audio("./on_an_airplane2.mp3");
+      aircraftPickupAudio.preload = "auto";
+      aircraftPickupAudio.volume = .7;
       const raycaster = new THREE.Raycaster();
       const center = new THREE.Vector2(0, 0);
       const weaponTypes = [
@@ -1447,6 +1453,13 @@
         sound.play().catch(() => {});
       }
 
+      function playPickupSound(audio, vehicleName) {
+        audio.currentTime = 0;
+        audio.play().catch(error => {
+          if (error.name !== "AbortError") console.error("Failed to play " + vehicleName + " pickup sound", error);
+        });
+      }
+
       function setMovementAudio(shouldPlay) {
         if (shouldPlay) {
           if (movementAudio.paused) {
@@ -1805,11 +1818,13 @@
                 vehicleTime = 20;
                 vehicleType = "car";
                 flying = false;
+                playPickupSound(carPickupAudio, "car");
                 showToast("汽車載具啟動 — 衝撞可撞毀敵人");
               } else if (pickup.type === "aircraft") {
                 vehicleTime = 60;
                 vehicleType = "aircraft";
                 flying = false;
+                playPickupSound(aircraftPickupAudio, "aircraft");
                 showToast("飛機載具啟動 — 可射擊並加速衝撞敵人");
               } else {
                 rapidFireTime = 8;
