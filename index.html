@@ -318,7 +318,7 @@
         <div class="instruction"><b>K</b>切換起飛與降落</div>
       </div>
       <button id="start-button">啟動任務</button>
-      <div class="footer-note">靠近發光道具拾取：青色無敵 · 綠色修復 · 金色連射 · 紅色火箭筒 · 藍色汽車 / 紫色飛機（60秒，可射擊）</div>
+      <div class="footer-note">靠近發光道具拾取：青色無敵 · 綠色修復 · 金色連射 · 紅色火箭筒 · 藍色汽車（20秒）／紫色飛機（60秒，可射擊）</div>
       <div class="footer-note">受傷後 3 秒未再受傷，生命值每秒自動回復 4 點</div>
     </div>
   </div>
@@ -774,6 +774,8 @@
       floor.position.y = -0.05;
       scene.add(floor);
 
+      const cityColliders = [];
+      const collisionRaycaster = new THREE.Raycaster();
       if (THREE.GLTFLoader) {
         const cityLoader = new THREE.GLTFLoader();
         sky.visible = false;
@@ -793,10 +795,16 @@
             const scaledBounds = new THREE.Box3().setFromObject(environment);
             const scaledCenter = scaledBounds.getCenter(new THREE.Vector3());
             environment.position.set(-scaledCenter.x, -scaledBounds.min.y + .02, -scaledCenter.z);
+            environment.updateMatrixWorld(true);
             environment.traverse(object => {
               if (!object.isMesh) return;
               object.castShadow = true;
               object.receiveShadow = true;
+              const bounds = new THREE.Box3().setFromObject(object);
+              const size = bounds.getSize(new THREE.Vector3());
+              if (size.x > .5 && size.y > 1.5 && size.z > .5) {
+                cityColliders.push({ mesh: object, bounds });
+              }
             });
             scene.add(environment);
           },
@@ -821,6 +829,10 @@
       const firingAudio = new Audio("./firing.mp3");
       firingAudio.preload = "auto";
       firingAudio.volume = .32;
+      const movementAudio = new Audio("./running1.mp3");
+      movementAudio.preload = "auto";
+      movementAudio.loop = true;
+      movementAudio.volume = .35;
       const raycaster = new THREE.Raycaster();
       const center = new THREE.Vector2(0, 0);
       const weaponTypes = [
@@ -1058,6 +1070,8 @@
           phase: Math.random() * Math.PI * 2,
           speed: isBoss ? .72 + wave * .045 : 1.05 + Math.random() * .6 + wave * .08,
           strafe: Math.random() > .5 ? 1 : -1,
+          avoidanceTime: 0,
+          turnDirection: Math.random() > .5 ? 1 : -1,
           shootClock: isBoss ? 1.0 + Math.random() * 1.2 : 1.4 + Math.random() * 2.3,
           alive: true,
           isBoss,
@@ -1305,6 +1319,12 @@
         return null;
       }
 
+      function isHeadshot(drone, hitPoint) {
+        if (!drone.character) return false;
+        const localPoint = drone.group.worldToLocal(hitPoint.clone());
+        return localPoint.y >= 1.8 && localPoint.y <= 2.4;
+      }
+
       function explodeRocket(position) {
         const radius = 5.5;
         const affected = drones.filter(drone => drone.alive && drone.group.position.distanceTo(position) <= radius);
@@ -1427,6 +1447,21 @@
         sound.play().catch(() => {});
       }
 
+      function setMovementAudio(shouldPlay) {
+        if (shouldPlay) {
+          if (movementAudio.paused) {
+            movementAudio.play().catch(error => {
+              if (error.name !== "AbortError") console.error("Failed to play movement sound", error);
+            });
+          }
+          return;
+        }
+        if (!movementAudio.paused) {
+          movementAudio.pause();
+          movementAudio.currentTime = 0;
+        }
+      }
+
       function shoot() {
         if (!running || !locked || (vehicleTime > 0 && vehicleType !== "aircraft")) return;
         const now = performance.now();
@@ -1474,6 +1509,7 @@
         }
         let hitAny = false;
         let comboCount = 0;
+        let headshotCount = 0;
         for (let pellet = 0; pellet < weapon.pellets; pellet++) {
           const aim = weapon.spread
             ? new THREE.Vector2((Math.random() - .5) * weapon.spread * 2, (Math.random() - .5) * weapon.spread * 2)
@@ -1489,7 +1525,9 @@
             destination = hits[0].point;
             const targetDrone = findDroneForObject(hits[0].object);
             if (targetDrone) {
-              const killed = damageDrone(targetDrone, weapon.damage);
+              const headshot = isHeadshot(targetDrone, hits[0].point);
+              const killed = damageDrone(targetDrone, weapon.damage * (headshot ? 2 : 1));
+              if (headshot) headshotCount++;
               comboCount = killed || comboCount;
               hitAny = true;
             }
@@ -1504,7 +1542,9 @@
           );
         }
         if (hitAny) {
-          showToast(comboCount > 1 ? "連鎖擊破  ×" + comboCount : "目標摧毀");
+          showToast(headshotCount
+            ? "爆頭！傷害 ×2"
+            : comboCount > 1 ? "連鎖擊破  ×" + comboCount : "目標摧毀");
           crosshair.classList.add("hit");
           setTimeout(() => crosshair.classList.remove("hit"), 110);
         }
@@ -1565,6 +1605,7 @@
       function endGame() {
         if (!running) return;
         running = false;
+        setMovementAudio(false);
         spaceDown = false;
         rocketLauncherTime = 0;
         vehicleTime = 0;
@@ -1583,6 +1624,61 @@
         const survivedSeconds = Math.floor(elapsed);
         const survivedTime = String(Math.floor(survivedSeconds / 60)).padStart(2, "0") + ":" + String(survivedSeconds % 60).padStart(2, "0");
         note.textContent = "存活 " + survivedTime + "　·　擊殺 " + killCount + "　·　最終分數 " + String(score).padStart(5, "0") + "　·　點擊重新開始";
+      }
+
+      function moveEntityAxis(position, axis, amount, radius, halfHeight) {
+        if (!amount || !cityColliders.length) {
+          position[axis] += amount;
+          return;
+        }
+
+        const distance = Math.abs(amount);
+        const direction = new THREE.Vector3(
+          axis === "x" ? Math.sign(amount) : 0,
+          0,
+          axis === "z" ? Math.sign(amount) : 0
+        );
+        const startX = position.x;
+        const startZ = position.z;
+        const endX = startX + (axis === "x" ? amount : 0);
+        const endZ = startZ + (axis === "z" ? amount : 0);
+        const minX = Math.min(startX, endX) - radius;
+        const maxX = Math.max(startX, endX) + radius;
+        const minZ = Math.min(startZ, endZ) - radius;
+        const maxZ = Math.max(startZ, endZ) + radius;
+        const minY = position.y - halfHeight;
+        const maxY = position.y + halfHeight;
+        const candidates = cityColliders.filter(({ bounds }) =>
+          bounds.max.x >= minX && bounds.min.x <= maxX &&
+          bounds.max.z >= minZ && bounds.min.z <= maxZ &&
+          bounds.max.y >= minY && bounds.min.y <= maxY
+        );
+        if (!candidates.length) {
+          position[axis] += amount;
+          return;
+        }
+
+        const meshes = candidates.map(({ mesh }) => mesh);
+        const offsets = [-radius, 0, radius];
+        const heights = halfHeight > 2 ? [-halfHeight * .75, 0, halfHeight * .75] : [0];
+        let allowedDistance = distance;
+        for (const offset of offsets) {
+          const clearance = Math.sqrt(radius * radius - offset * offset);
+          for (const height of heights) {
+            const origin = new THREE.Vector3(
+              startX + (axis === "z" ? offset : 0),
+              position.y + height,
+              startZ + (axis === "x" ? offset : 0)
+            );
+            collisionRaycaster.set(origin, direction);
+            collisionRaycaster.far = distance + clearance;
+            const hit = collisionRaycaster.intersectObjects(meshes, false)[0];
+            if (hit) {
+              allowedDistance = Math.min(allowedDistance, Math.max(0, hit.distance - clearance - .04));
+            }
+          }
+        }
+        position[axis] += Math.sign(amount) * allowedDistance;
       }
 
       function update(delta) {
@@ -1656,11 +1752,13 @@
         }
         if (movement.lengthSq()) {
           movement.normalize().multiplyScalar(moveSpeed * delta);
-          camera.position.add(movement);
+          moveEntityAxis(camera.position, "x", movement.x, .6, 1);
+          moveEntityAxis(camera.position, "z", movement.z, .6, 1);
           camera.position.x = THREE.MathUtils.clamp(camera.position.x, -170, 170);
           camera.position.z = THREE.MathUtils.clamp(camera.position.z, -170, 170);
         }
         const isMoving = movement.lengthSq() > 0;
+        setMovementAudio(isMoving && locked);
         const targetPlayerHeight = vehicleTime > 0
           ? (vehicleType === "aircraft" ? 13.5 : 6.5)
           : (flying ? 11.5 : 6.5);
@@ -1704,7 +1802,7 @@
                 rocketLauncherTime = 10;
                 showToast("火箭筒啟動 — 爆炸範圍 5.5m");
               } else if (pickup.type === "vehicle") {
-                vehicleTime = 10;
+                vehicleTime = 20;
                 vehicleType = "car";
                 flying = false;
                 showToast("汽車載具啟動 — 衝撞可撞毀敵人");
@@ -1748,10 +1846,41 @@
           const toPlayer = playerTarget.clone().sub(position);
           let flatDistance = Math.hypot(toPlayer.x, toPlayer.z);
           const direction = new THREE.Vector3(toPlayer.x, 0, toPlayer.z).normalize();
-          const side = new THREE.Vector3(-direction.z, 0, direction.x).multiplyScalar(drone.strafe);
-          position.addScaledVector(direction, drone.speed * delta);
-          position.addScaledVector(side, Math.sin(elapsed * 1.6 + drone.phase) * .55 * delta);
           position.y = camera.position.y;
+          drone.avoidanceTime = Math.max(0, drone.avoidanceTime - delta);
+          const steeringDirection = direction.clone();
+          if (drone.avoidanceTime > 0) {
+            const angle = drone.turnDirection * Math.PI / 3;
+            steeringDirection.set(
+              direction.x * Math.cos(angle) + direction.z * Math.sin(angle),
+              0,
+              -direction.x * Math.sin(angle) + direction.z * Math.cos(angle)
+            );
+          }
+          const side = new THREE.Vector3(-steeringDirection.z, 0, steeringDirection.x).multiplyScalar(drone.strafe);
+          const approachDistance = drone.speed * delta;
+          const strafeDistance = Math.sin(elapsed * 1.6 + drone.phase) * .55 * delta;
+          const collisionRadius = drone.isBoss ? 2.5 : 1.2;
+          const collisionHalfHeight = drone.isBoss ? 2.35 : 1.1;
+          const previousPosition = position.clone();
+          moveEntityAxis(
+            position,
+            "x",
+            steeringDirection.x * approachDistance + side.x * strafeDistance,
+            collisionRadius,
+            collisionHalfHeight
+          );
+          moveEntityAxis(
+            position,
+            "z",
+            steeringDirection.z * approachDistance + side.z * strafeDistance,
+            collisionRadius,
+            collisionHalfHeight
+          );
+          const progress = (position.x - previousPosition.x) * direction.x + (position.z - previousPosition.z) * direction.z;
+          if (drone.avoidanceTime <= 0 && approachDistance > .01 && progress < approachDistance * .55) {
+            drone.avoidanceTime = 1.2;
+          }
           flatDistance = Math.hypot(camera.position.x - position.x, camera.position.z - position.z);
           drone.group.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
           if (vehicleTime > 0 && isMoving && flatDistance < 3.2) {
@@ -1770,7 +1899,8 @@
           }
           if (flatDistance < 2.7) {
             takeDamage(12);
-            position.addScaledVector(direction, -3);
+            moveEntityAxis(position, "x", -direction.x * 3, collisionRadius, collisionHalfHeight);
+            moveEntityAxis(position, "z", -direction.z * 3, collisionRadius, collisionHalfHeight);
           }
         }
         if (vehicleRams > 0) showToast("載具衝撞！撞毀 " + vehicleRams + " 架");
@@ -1870,6 +2000,7 @@
         if (!locked) {
           mouseDown = false;
           spaceDown = false;
+          setMovementAudio(false);
         }
         if (running && !locked) {
           overlay.classList.remove("hidden");
