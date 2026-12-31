@@ -803,6 +803,9 @@
       backgroundAudio.preload = "auto";
       backgroundAudio.loop = true;
       backgroundAudio.volume = .35;
+      const enemyScreamAudio = new Audio("./dragon-studio-woman-screaming-sfx-screaming-sound-effect-320169.mp3");
+      enemyScreamAudio.preload = "auto";
+      enemyScreamAudio.volume = .55;
       const raycaster = new THREE.Raycaster();
       const center = new THREE.Vector2(0, 0);
       const weaponTypes = [
@@ -1229,6 +1232,9 @@
         if (!drone.alive) return 0;
         drone.alive = false;
         killCount++;
+        const scream = enemyScreamAudio.cloneNode();
+        scream.volume = enemyScreamAudio.volume;
+        scream.play().catch(() => {});
         const burstPosition = drone.group.position.clone();
         burstPosition.y += 1;
         burst(burstPosition, 0x5dffff);
