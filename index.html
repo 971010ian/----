@@ -315,7 +315,7 @@
         <div class="instruction"><b>4 + 按住左鍵 / 空白鍵</b>機槍持續連射</div>
       </div>
       <button id="start-button">啟動任務</button>
-      <div class="footer-note">靠近發光道具拾取：青色無敵 · 藍色汽車（20秒）／紫色飛機（60秒，可射擊）</div>
+      <div class="footer-note">靠近發光道具拾取：青色無敵（30秒） · 藍色汽車（20秒）／紫色飛機（60秒，可射擊）</div>
       <div class="footer-note">受傷後 3 秒未再受傷，生命值每秒自動回復 4 點</div>
     </div>
   </div>
@@ -1676,7 +1676,7 @@
           pickup.group.position.y = camera.position.y + Math.sin(elapsed * 2.4 + pickup.phase) * .12;
           if (pickup.group.position.distanceTo(camera.position) < 1.65) {
             if (pickup.type === "shield") {
-              invulnerableTime = 6;
+              invulnerableTime = 30;
               showToast("無敵護盾啟動");
             } else if (pickup.type === "vehicle") {
               vehicleTime = 20;
