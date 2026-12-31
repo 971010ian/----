@@ -315,7 +315,7 @@
         <div class="instruction"><b>4 + 按住左鍵 / 空白鍵</b>機槍持續連射</div>
       </div>
       <button id="start-button">啟動任務</button>
-      <div class="footer-note">靠近發光道具拾取：青色無敵 · 綠色修復 · 金色連射 · 藍色汽車（20秒）／紫色飛機（60秒，可射擊）</div>
+      <div class="footer-note">靠近發光道具拾取：青色無敵 · 藍色汽車（20秒）／紫色飛機（60秒，可射擊）</div>
       <div class="footer-note">受傷後 3 秒未再受傷，生命值每秒自動回復 4 點</div>
     </div>
   </div>
@@ -829,7 +829,6 @@
       let bossSpawnedWave = 0;
       let pickupSpawnClock = 3;
       let invulnerableTime = 0;
-      let rapidFireTime = 0;
       let rocketLauncherTime = 0;
       let vehicleTime = 0;
       let vehicleType = null;
@@ -1076,11 +1075,9 @@
       }
 
       function spawnPickup() {
-        const kinds = health < 100
-          ? ["shield", "shield", "repair", "rapid", "vehicle", "aircraft", "aircraft"]
-          : ["shield", "shield", "rapid", "vehicle", "aircraft", "aircraft"];
+        const kinds = ["shield", "shield", "vehicle", "aircraft", "aircraft"];
         const type = kinds[Math.floor(Math.random() * kinds.length)];
-        const colors = { shield: 0x54f5ff, repair: 0x77ff9d, rapid: 0xffc45c, vehicle: 0x5ca8ff, aircraft: 0xb578ff };
+        const colors = { shield: 0x54f5ff, vehicle: 0x5ca8ff, aircraft: 0xb578ff };
         const color = colors[type];
         const material = new THREE.MeshStandardMaterial({
           color,
@@ -1093,11 +1090,6 @@
         let token;
         if (type === "shield") {
           token = new THREE.Mesh(new THREE.IcosahedronGeometry(.38, 1), material);
-        } else if (type === "repair") {
-          token = new THREE.Group();
-          const vertical = new THREE.Mesh(new THREE.BoxGeometry(.16, .55, .16), material);
-          const horizontal = new THREE.Mesh(new THREE.BoxGeometry(.55, .16, .16), material);
-          token.add(vertical, horizontal);
         } else if (type === "vehicle") {
           token = new THREE.Group();
           const chassis = new THREE.Mesh(new THREE.BoxGeometry(.62, .18, .38), material);
@@ -1400,7 +1392,7 @@
         const now = performance.now();
         const weapon = weaponTypes[selectedWeapon];
         const usingRocket = rocketLauncherTime > 0;
-        const cooldown = usingRocket ? 650 : rapidFireTime > 0 ? Math.max(45, weapon.cooldown * .5) : weapon.cooldown;
+        const cooldown = usingRocket ? 650 : weapon.cooldown;
         if (now - lastShot < cooldown) return;
         lastShot = now;
         weaponRecoil = usingRocket ? .2 : weapon.recoil;
@@ -1482,7 +1474,6 @@
         bossSpawnedWave = 0;
         pickupSpawnClock = 3;
         invulnerableTime = 0;
-        rapidFireTime = 0;
         rocketLauncherTime = 0;
         vehicleTime = 0;
         vehicleType = null;
@@ -1612,14 +1603,12 @@
           }
         }
         invulnerableTime = Math.max(0, invulnerableTime - delta);
-        rapidFireTime = Math.max(0, rapidFireTime - delta);
         rocketLauncherTime = Math.max(0, rocketLauncherTime - delta);
         vehicleTime = Math.max(0, vehicleTime - delta);
         if (vehicleTime <= 0) vehicleType = null;
         const activePowers = [];
         if (health < 100 && healthRegenDelay <= 0) activePowers.push("生命回復 +4/s");
         if (invulnerableTime > 0) activePowers.push("無敵護盾 " + Math.ceil(invulnerableTime) + "s");
-        if (rapidFireTime > 0) activePowers.push("快速射擊 " + Math.ceil(rapidFireTime) + "s");
         if (rocketLauncherTime > 0) activePowers.push("火箭筒 " + Math.ceil(rocketLauncherTime) + "s");
         if (vehicleTime > 0) activePowers.push((vehicleType === "aircraft" ? "飛機" : "汽車") + "衝撞 " + Math.ceil(vehicleTime) + "s");
         powerStatus.textContent = activePowers.join("　·　");
@@ -1689,25 +1678,16 @@
             if (pickup.type === "shield") {
               invulnerableTime = 6;
               showToast("無敵護盾啟動");
-            } else if (pickup.type === "repair") {
-              const restored = Math.min(35, 100 - health);
-              health += restored;
-              showToast(restored > 0 ? "護盾修復 +" + restored + "%" : "護盾已滿");
+            } else if (pickup.type === "vehicle") {
+              vehicleTime = 20;
+              vehicleType = "car";
+              playPickupSound(carPickupAudio, "car");
+              showToast("汽車載具啟動 — 衝撞可撞毀敵人");
             } else {
-              if (pickup.type === "vehicle") {
-                vehicleTime = 20;
-                vehicleType = "car";
-                playPickupSound(carPickupAudio, "car");
-                showToast("汽車載具啟動 — 衝撞可撞毀敵人");
-              } else if (pickup.type === "aircraft") {
-                vehicleTime = 60;
-                vehicleType = "aircraft";
-                playPickupSound(aircraftPickupAudio, "aircraft");
-                showToast("飛機載具啟動 — 可射擊並加速衝撞敵人");
-              } else {
-                rapidFireTime = 8;
-                showToast("快速射擊啟動");
-              }
+              vehicleTime = 60;
+              vehicleType = "aircraft";
+              playPickupSound(aircraftPickupAudio, "aircraft");
+              showToast("飛機載具啟動 — 可射擊並加速衝撞敵人");
             }
             updateHud();
             removePickup(pickup);
