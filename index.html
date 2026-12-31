@@ -792,13 +792,17 @@
       const movementAudio = new Audio("./running1.mp3");
       movementAudio.preload = "auto";
       movementAudio.loop = true;
-      movementAudio.volume = .35;
+      movementAudio.volume = .60;
       const carPickupAudio = new Audio("./driving1.mp3");
       carPickupAudio.preload = "auto";
       carPickupAudio.volume = .7;
       const aircraftPickupAudio = new Audio("./on_an_airplane2.mp3");
       aircraftPickupAudio.preload = "auto";
       aircraftPickupAudio.volume = .7;
+      const backgroundAudio = new Audio("./衝破封鎖.mp3");
+      backgroundAudio.preload = "auto";
+      backgroundAudio.loop = true;
+      backgroundAudio.volume = .35;
       const raycaster = new THREE.Raycaster();
       const center = new THREE.Vector2(0, 0);
       const weaponTypes = [
@@ -1371,6 +1375,20 @@
         }
       }
 
+      function setBackgroundAudio(shouldPlay) {
+        if (shouldPlay) {
+          if (backgroundAudio.paused) {
+            backgroundAudio.play().catch(error => {
+              if (error.name !== "AbortError") console.error("Failed to play background music", error);
+            });
+          }
+          return;
+        }
+        if (!backgroundAudio.paused) {
+          backgroundAudio.pause();
+        }
+      }
+
       function shoot() {
         if (!running || !locked || (vehicleTime > 0 && vehicleType !== "aircraft")) return;
         const now = performance.now();
@@ -1445,6 +1463,7 @@
           return;
         }
         if (running) {
+          setBackgroundAudio(true);
           renderer.domElement.requestPointerLock();
           return;
         }
@@ -1482,6 +1501,7 @@
         hud.classList.remove("hidden-ui");
         overlay.classList.add("hidden");
         running = true;
+        setBackgroundAudio(true);
         renderer.domElement.requestPointerLock();
       }
 
@@ -1489,6 +1509,7 @@
         if (!running) return;
         running = false;
         setMovementAudio(false);
+        setBackgroundAudio(false);
         spaceDown = false;
         rocketLauncherTime = 0;
         vehicleTime = 0;
@@ -1853,6 +1874,7 @@
           mouseDown = false;
           spaceDown = false;
           setMovementAudio(false);
+          setBackgroundAudio(false);
         }
         if (running && !locked) {
           overlay.classList.remove("hidden");
@@ -1860,6 +1882,7 @@
           startButton.textContent = "繼續任務";
         } else if (running && locked) {
           overlay.classList.add("hidden");
+          setBackgroundAudio(true);
         }
       });
       document.addEventListener("mousemove", event => {
